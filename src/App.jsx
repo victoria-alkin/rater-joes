@@ -30,10 +30,10 @@ function slugifyCategory(category) {
 // Background color of the hero artwork, so the mobile hero blends into it
 const HERO_CREAM = "#f6f0e0";
 // Mobile produce strip crop: the image is pinned to the right edge (bread bag,
-// broccoli, grapefruit side), scaled so the strip shows the band from ~13% to
-// ~36% of the image height (the fruit in the top row).
-const HERO_STRIP_SCALE = "433%"; // image height relative to the strip
-const HERO_STRIP_TOP = "-56%"; // = -13% of the image height, as % of the strip
+// broccoli, grapefruit side), scaled so the strip shows the band from ~10% to
+// ~38% of the image height (the fruit in the top row).
+const HERO_STRIP_SCALE = "360%"; // image height relative to the strip
+const HERO_STRIP_TOP = "-36%"; // = -10% of the image height, as % of the strip
 
 // Quick-link tiles: text only, each on a soft tint
 const quickLinks = [
@@ -41,19 +41,19 @@ const quickLinks = [
     to: "/new-arrivals",
     label: "New",
     sub: "Just added",
-    tone: "bg-brand-50 border-brand-100 text-brand-800",
+    tone: "bg-brand-50 border-brand-300 text-brand-800",
   },
   {
     to: "/seasonal",
     label: "Seasonal",
     sub: "Limited time",
-    tone: "bg-[#eef3e7] border-[#dce7d0] text-[#3d5a2c]",
+    tone: "bg-[#eef3e7] border-[#a9c095] text-[#3d5a2c]",
   },
   {
     to: "/trending",
     label: "Trending",
     sub: "Top this week",
-    tone: "bg-amber-50 border-amber-100 text-amber-800",
+    tone: "bg-amber-50 border-amber-300 text-amber-800",
   },
 ];
 
