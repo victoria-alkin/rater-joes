@@ -1,4 +1,6 @@
 import { Link, useParams, useLocation } from "react-router-dom";
+import EmptyIcon from "./EmptyIcon";
+import { ChevronLeft, SearchX } from "lucide-react";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 
@@ -12,7 +14,7 @@ export default function ProductNotFound() {
       <Navbar />
       <main className="flex-grow max-w-4xl mx-auto px-4 py-10 text-center">
         <div className="bg-white rounded-lg shadow-lg p-8 max-w-2xl mx-auto">
-          <div className="text-6xl mb-4">😕</div>
+          <EmptyIcon icon={SearchX} className="w-14 h-14 mb-4" />
           <h1 className="text-3xl font-bold mb-4 text-gray-800">Product Not Found</h1>
           <p className="text-lg text-gray-600 mb-6">
             This product may have been deleted or is no longer available.
@@ -24,7 +26,7 @@ export default function ProductNotFound() {
                 to={fromRecipe}
                 className="btn-primary h-12 px-6"
               >
-                ← Return to Recipe
+                <ChevronLeft className="w-4 h-4" /> Return to Recipe
               </Link>
             )}
             <Link

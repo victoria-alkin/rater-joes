@@ -57,7 +57,7 @@ export default function PendingRecipes() {
 
   const approveRecipe = async (id) => {
     await updateDoc(doc(db, "recipes", id), { approved: true });
-    alert("✅ Recipe approved!");
+    alert("Recipe approved!");
   };
 
   const rejectRecipe = async (id) => {
@@ -83,7 +83,7 @@ export default function PendingRecipes() {
       }
 
       await deleteDoc(recipeRef);
-      alert("❌ Recipe deleted.");
+      alert("Recipe deleted.");
     } catch (err) {
       console.error("Error deleting recipe:", err);
       alert("Failed to delete recipe.");
@@ -133,13 +133,13 @@ export default function PendingRecipes() {
                     onClick={() => approveRecipe(recipe.id)}
                     className="btn-primary"
                   >
-                    ✅ Approve
+                    Approve
                   </button>
                   <button
                     onClick={() => rejectRecipe(recipe.id)}
                     className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
                   >
-                    ❌ Delete
+                    Delete
                   </button>
                 </div>
               </div>

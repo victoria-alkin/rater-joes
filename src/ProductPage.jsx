@@ -38,18 +38,7 @@ import { saveProduct, unsaveProduct, getSavedProductIds } from './utils/savedLis
 import EditReviewForm from "./EditReviewForm";
 import StarRating from "./StarRating";
 import { seasonStyles } from "./ProductCard";
-import {
-  ChevronLeft,
-  Heart,
-  Share2,
-  Pencil,
-  Trash2,
-  BookOpen,
-  Plus,
-  Link2,
-  Check,
-  Clock,
-} from "lucide-react";
+import { ChevronLeft, Heart, Share2, Pencil, Trash2, BookOpen, Plus, Link2, Check, Clock, Image as ImageIcon } from "lucide-react";
 
 function UniversalWhatsappShareButton({ url }) {
   const handleClick = (e) => {
@@ -200,7 +189,7 @@ export default function ProductPage() {
       await deleteDoc(doc(db, "products", id));
   
       // 4. Navigate away
-      alert("✅ Product deleted.");
+      alert("Product deleted.");
       window.location.href = "/";
     } catch (err) {
       console.error("Error deleting product:", err);
@@ -383,7 +372,6 @@ export default function ProductPage() {
                             src={url}
                             alt={`${product.name} ${index + 1}`}
                             className="w-full h-full object-cover cursor-zoom-in"
-                            placeholder="🛒"
                             thumbnailSrc={product.thumbnailUrls?.[index] || null}
                             priority={index === 0}
                             onClick={() => {
@@ -404,7 +392,9 @@ export default function ProductPage() {
                     />
                   </>
                 ) : (
-                  <div className="aspect-square flex items-center justify-center text-5xl text-ink-faint">📷</div>
+                  <div className="aspect-square flex items-center justify-center text-ink-faint/40">
+                    <ImageIcon className="w-12 h-12" strokeWidth={1.25} />
+                  </div>
                 )}
 
                 {(isNew || season) && (
@@ -416,7 +406,7 @@ export default function ProductPage() {
                     )}
                     {season && (
                       <span className={`px-2.5 py-1 text-xs font-semibold rounded-full shadow ${season.bg} ${season.text}`}>
-                        {season.emoji} Limited time: {product.season}
+                        Limited time: {product.season}
                       </span>
                     )}
                   </div>

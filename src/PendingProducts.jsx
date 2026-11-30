@@ -96,7 +96,7 @@ export default function PendingProducts() {
 
       await updateDoc(doc(db, "product_edits", edit.id), { approved: true });
 
-      alert("✅ Edit applied!");
+      alert("Edit applied!");
       setEditProposals((prev) => prev.filter((e) => e.id !== edit.id));
     } catch (err) {
       console.error("❌ Failed to apply edit:", err);
@@ -185,7 +185,7 @@ export default function PendingProducts() {
 
         {newProducts.length > 0 && (
           <section className="mb-10">
-            <h2 className="text-xl font-semibold mb-4">🆕 New Products</h2>
+            <h2 className="text-xl font-semibold mb-4">New Products</h2>
             <div className="space-y-6">
               {newProducts.map((item) => (
                 <div
@@ -226,13 +226,13 @@ export default function PendingProducts() {
                       onClick={() => approveProduct(item.id)}
                       className="btn-primary"
                     >
-                      ✅ Approve
+                      Approve
                     </button>
                     <button
                       onClick={() => rejectProduct(item.id)}
                       className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
                     >
-                      ❌ Delete
+                      Delete
                     </button>
                   </div>
                 </div>
@@ -243,7 +243,7 @@ export default function PendingProducts() {
 
         {editProposals.length > 0 && (
           <section>
-            <h2 className="text-xl font-semibold mb-4">✏️ Proposed Edits</h2>
+            <h2 className="text-xl font-semibold mb-4">Proposed Edits</h2>
             <div className="space-y-6">
               {editProposals.map((item) => (
                 <div
@@ -284,13 +284,13 @@ export default function PendingProducts() {
                       onClick={() => approveEdit(item)}
                       className="btn-primary"
                     >
-                      ✅ Apply Edit
+                      Apply Edit
                     </button>
                     <button
                       onClick={() => rejectEdit(item.id)}
                       className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
                     >
-                      ❌ Discard
+                      Discard
                     </button>
                   </div>
                 </div>

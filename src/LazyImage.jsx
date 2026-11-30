@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
+import { Image as ImageIcon, ImageOff } from 'lucide-react';
 
 export default function LazyImage({
   src,
   alt,
   className = "",
-  placeholder = "🛒",
+  placeholder = null, // optional custom placeholder node
   thumbnailSrc = null, // Low-res thumbnail URL
   onLoad,
   onError,
@@ -75,7 +76,7 @@ export default function LazyImage({
       {/* Loading placeholder - stays until we have content */}
       {showPlaceholder && (
         <div className="absolute inset-0 w-full h-full bg-cream-100 flex items-center justify-center animate-pulse z-10">
-          <div className="text-4xl opacity-50">{placeholder}</div>
+          {placeholder || <ImageIcon className="w-8 h-8 text-ink-faint/40" strokeWidth={1.5} />}
         </div>
       )}
 
@@ -83,7 +84,7 @@ export default function LazyImage({
       {hasError && (
         <div className="absolute inset-0 w-full h-full bg-cream-100 flex items-center justify-center z-20">
           <div className="text-center">
-            <div className="text-4xl mb-2">📷</div>
+            <ImageOff className="w-8 h-8 mx-auto mb-2 text-ink-faint/60" strokeWidth={1.5} />
             <div className="text-sm text-gray-500">Image unavailable</div>
           </div>
         </div>

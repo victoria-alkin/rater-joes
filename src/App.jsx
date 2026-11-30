@@ -4,6 +4,7 @@
 // - Mobile: swipeable rows per category; desktop: 6-item grid per category
 
 import { useState, useEffect, useRef, useMemo } from "react";
+import EmptyIcon from "./EmptyIcon";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
 import { Link } from "react-router-dom";
@@ -242,7 +243,7 @@ export default function App() {
             </p>
             {searchResults.length === 0 ? (
               <div className="card p-6 text-center">
-                <div className="text-4xl mb-2">🔍</div>
+                <EmptyIcon icon={Search} />
                 <p className="text-ink-muted mb-4">Can't find it? Help the community by adding it.</p>
                 <Link to="/add-item" className="btn-primary">Add a new item</Link>
               </div>

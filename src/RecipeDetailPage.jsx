@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Heart, Link2 } from "lucide-react";
 import { useParams, Link } from "react-router-dom";
 import {
   doc,
@@ -222,7 +223,7 @@ export default function RecipeDetailPage() {
             title={isSaved ? 'Remove from My Lists' : 'Save to My Lists'}
             style={{ color: isSaved ? '#e0245e' : '#bbb' }}
           >
-            <span>{isSaved ? '♥' : '♡'}</span>
+            <Heart className={`w-7 h-7 ${isSaved ? 'fill-current' : ''}`} />
             <span className="ml-1 text-xs text-gray-500 leading-tight">
               {isSaved ? 'Remove from My Saved Recipes' : 'Add to My Saved Recipes'}
             </span>
@@ -276,7 +277,7 @@ export default function RecipeDetailPage() {
             className="focus:outline-none"
             title="Copy link"
           >
-            <span className="inline-block w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-gray-700 text-lg font-bold">🔗</span>
+            <span className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-gray-700"><Link2 className="w-4 h-4" /></span>
           </button>
           {copied && <span className="text-green-600 text-xs ml-1">Copied!</span>}
         </div>

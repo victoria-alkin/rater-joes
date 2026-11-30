@@ -81,7 +81,7 @@ export default function Contact() {
 
           {success && (
             <p className="text-green-700 bg-green-100 p-2 rounded text-sm mt-2">
-              ✅ Message sent successfully!
+              Message sent successfully!
             </p>
           )}
         </form>

@@ -1,12 +1,12 @@
 import { Link } from "react-router-dom";
-import { Star } from "lucide-react";
+import { Star, Image as ImageIcon } from "lucide-react";
 import LazyImage from "./LazyImage";
 
 export const seasonStyles = {
-  Winter: { emoji: "❄️", bg: "bg-sky-100", text: "text-sky-800" },
-  Spring: { emoji: "🌱", bg: "bg-green-100", text: "text-green-800" },
-  Summer: { emoji: "☀️", bg: "bg-yellow-100", text: "text-yellow-800" },
-  Fall: { emoji: "🍂", bg: "bg-orange-100", text: "text-orange-800" },
+  Winter: { bg: "bg-sky-100", text: "text-sky-800" },
+  Spring: { bg: "bg-green-100", text: "text-green-800" },
+  Summer: { bg: "bg-yellow-100", text: "text-yellow-800" },
+  Fall: { bg: "bg-orange-100", text: "text-orange-800" },
 };
 
 export default function ProductCard({
@@ -49,11 +49,12 @@ export default function ProductCard({
             src={cardImage}
             alt={name}
             className="w-full h-full object-cover transition-transform duration-300 sm:group-hover:scale-[1.03]"
-            placeholder="🛒"
             priority={priority}
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-3xl text-ink-faint">📷</div>
+          <div className="w-full h-full flex items-center justify-center text-ink-faint/40">
+            <ImageIcon className="w-8 h-8" strokeWidth={1.5} />
+          </div>
         )}
 
         <div className="absolute top-2 left-2 right-2 flex flex-wrap gap-1 z-10 pointer-events-none">
@@ -67,7 +68,7 @@ export default function ProductCard({
               className={`px-2 py-0.5 text-[11px] font-semibold rounded-full shadow-sm ${style.bg} ${style.text}`}
               title={`Limited time: ${season}`}
             >
-              {style.emoji} {season}
+              {season}
             </span>
           )}
         </div>

@@ -1,4 +1,6 @@
 import ProductCard from "./ProductCard";
+import EmptyIcon from "./EmptyIcon";
+import { ShoppingBasket } from "lucide-react";
 
 export function ProductGridSkeleton({ count = 8 }) {
   return (
@@ -21,7 +23,7 @@ export default function ProductGrid({
   products,
   loading = false,
   priorityCount = 4,
-  emptyIcon = "🛒",
+  emptyIcon = ShoppingBasket,
   emptyText = "Nothing here yet.",
   fromCategory,
 }) {
@@ -30,7 +32,7 @@ export default function ProductGrid({
   if (!products.length) {
     return (
       <div className="card p-8 text-center">
-        <div className="text-4xl mb-2">{emptyIcon}</div>
+        <EmptyIcon icon={emptyIcon} />
         <p className="text-ink-muted">{emptyText}</p>
       </div>
     );

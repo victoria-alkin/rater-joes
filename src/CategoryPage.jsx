@@ -1,6 +1,7 @@
 import { useParams, Link } from "react-router-dom";
+import EmptyIcon from "./EmptyIcon";
 import { useEffect, useState } from "react";
-import { Search, Plus, ChevronLeft } from "lucide-react";
+import { Search, Plus, ChevronLeft, ShoppingBasket } from "lucide-react";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
 import Navbar from "./Navbar";
@@ -83,7 +84,7 @@ export default function CategoryPage() {
       <div className="page">
         <Navbar />
         <main className="flex-grow container-page py-16 text-center">
-          <div className="text-5xl mb-3">🧺</div>
+          <EmptyIcon icon={ShoppingBasket} />
           <h1 className="page-title mb-2">Category not found</h1>
           <p className="text-ink-muted mb-6">That aisle doesn't exist (yet).</p>
           <Link to="/categories" className="btn-primary">Browse all categories</Link>
@@ -197,7 +198,7 @@ export default function CategoryPage() {
             </div>
           ) : (
             <div className="card p-8 text-center">
-              <div className="text-4xl mb-2">🔍</div>
+              <EmptyIcon icon={Search} />
               <p className="text-ink-muted">No matching products found in this category.</p>
             </div>
           )}

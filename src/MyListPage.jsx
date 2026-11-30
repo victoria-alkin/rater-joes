@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import EmptyIcon from "./EmptyIcon";
 import { useAuth } from './AuthContext';
 import { getSavedProductIds, getSavedRecipeIds } from './utils/savedListUtils';
 import { db } from './firebase';
@@ -6,7 +7,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { Link } from 'react-router-dom';
-import { Heart, ChevronRight } from 'lucide-react';
+import { Heart, ChevronRight, BookOpen, ChefHat, ShoppingBasket } from "lucide-react";
 
 export default function MyListsPage() {
   const { user } = useAuth();
@@ -103,7 +104,7 @@ export default function MyListsPage() {
           </ul>
         ) : list.length === 0 ? (
           <div className="card p-8 text-center">
-            <div className="text-4xl mb-2">{tab === "products" ? "🛍️" : "📖"}</div>
+            <EmptyIcon icon={tab === "products" ? Heart : BookOpen} />
             <p className="text-ink-muted mb-4">
               {tab === "products"
                 ? "No saved products yet. Tap Save on any product to keep it here."
@@ -129,8 +130,8 @@ export default function MyListsPage() {
                     {img ? (
                       <img src={img} alt="" loading="lazy" className="w-16 h-16 object-cover rounded-xl bg-cream-100 shrink-0" />
                     ) : (
-                      <div className="w-16 h-16 rounded-xl bg-cream-100 flex items-center justify-center text-2xl shrink-0">
-                        {isProduct ? "🛒" : "🍽️"}
+                      <div className="w-16 h-16 rounded-xl bg-cream-100 flex items-center justify-center text-ink-faint shrink-0">
+                        {isProduct ? <ShoppingBasket className="w-6 h-6" /> : <ChefHat className="w-6 h-6" />}
                       </div>
                     )}
                     <div className="flex-1 min-w-0">

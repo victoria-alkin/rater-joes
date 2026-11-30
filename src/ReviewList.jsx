@@ -57,7 +57,7 @@ export default function ReviewList({ reviews: initialReviews }) {
           <h4 className="text-md font-semibold mb-2">Reviews:</h4>
           {reviews.map((r, i) => (
             <div key={i} className="bg-gray-100 p-2 rounded mb-2">
-              <div className="font-bold">{r.rating} ⭐</div>
+              <div className="font-bold">{r.rating} / 5</div>
               <p className="text-sm mb-1">{r.text}</p>
               {r.nickname ? (
                 <p className="text-xs italic text-gray-600">by {r.nickname}</p>
@@ -74,7 +74,6 @@ export default function ReviewList({ reviews: initialReviews }) {
                       src={img.url}
                       alt={`Review image ${index + 1}`}
                       className="w-20 h-20 object-cover rounded cursor-pointer hover:opacity-90"
-                      placeholder="📷"
                       onClick={() => {
                         setLightboxImages(r.images.map(img => img.url));
                         setLightboxIndex(index);
@@ -89,7 +88,7 @@ export default function ReviewList({ reviews: initialReviews }) {
                   onClick={() => handleDeleteReview(r)}
                   className="text-red-600 text-xs mt-2 hover:underline"
                 >
-                  🗑️ Delete Review
+                  Delete Review
                 </button>
               )}
             </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { X } from "lucide-react";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { collection, updateDoc, doc, getDoc, addDoc, deleteDoc, getDocs, serverTimestamp } from "firebase/firestore";
 import { db, getStorage } from "./firebase";
@@ -137,8 +138,9 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
         <button
           onClick={onCancel}
           className="text-gray-600 hover:text-gray-800"
+          aria-label="Cancel editing"
         >
-          ✕
+          <X className="w-5 h-5" />
         </button>
       </div>
 
@@ -160,7 +162,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
           >
             {[1, 2, 3, 4, 5].map((r) => (
               <option key={r} value={r}>
-                {r} ⭐
+                {r} star{r > 1 ? "s" : ""}
               </option>
             ))}
           </select>
@@ -196,7 +198,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
                     onClick={() => handleRemoveExistingImage(img.url)}
                     className="absolute top-[-8px] right-[-8px] bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
                   >
-                    ✖
+                    <X className="w-3 h-3" aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -237,7 +239,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
                       onClick={() => handleRemoveImage(index)}
                       className="absolute top-[-8px] right-[-8px] bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
                     >
-                      ✖
+                      <X className="w-3 h-3" aria-hidden="true" />
                     </button>
                   </div>
                 )}

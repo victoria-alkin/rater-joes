@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { ArrowDown, ArrowUp, Crop, X } from "lucide-react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import {
   collection,
@@ -233,7 +234,7 @@ const moveImage = (fromIndex, toIndex) => {
       <main className="flex-grow">
         {loading ? (
           <div className="flex flex-col items-center justify-center mt-10 space-y-2 text-gray-700">
-            <div className="text-4xl animate-spin-slow">🛒</div>
+            <div className="w-8 h-8 rounded-full border-[3px] border-brand-100 border-t-brand-800 animate-spin" />
             <p className="text-lg font-semibold">Uploading your item...</p>
             <div className="w-full max-w-xs mt-4">
               <div className="h-3 bg-gray-200 rounded-full overflow-hidden">
@@ -257,26 +258,26 @@ const moveImage = (fromIndex, toIndex) => {
                 to="/"
                 className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
               >
-                🏠 Home
+                Home
               </Link>
               <Link
                 to="/login"
                 className="btn-primary"
               >
-                🔐 Log In
+                Log In
               </Link>
               <Link
                 to="/login"
                 className="btn-primary"
               >
-                📝 Sign Up
+                Sign Up
               </Link>
             </div>
           </div>
         ) : submitted ? (
           <div className="max-w-lg mx-auto mt-10 p-6 bg-white shadow rounded text-center">
             <h2 className="text-2xl font-bold mb-4 text-green-700">
-              ✅ Product submitted for admin review!
+              Product submitted for admin review!
             </h2>
             <button
               onClick={() => {
@@ -401,14 +402,14 @@ const moveImage = (fromIndex, toIndex) => {
                           className="absolute bottom-[-10px] left-0 bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
                           title="Crop"
                         >
-                          ✂️
+                          <Crop className="w-3 h-3" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleRemoveImage(index)}
                           className="absolute top-[-8px] right-[-8px] bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
                         >
-                          ✖
+                          <X className="w-3 h-3" aria-hidden="true" />
                         </button>
 
                         {/* Reorder buttons */}
@@ -419,7 +420,7 @@ const moveImage = (fromIndex, toIndex) => {
                               onClick={() => moveImage(index, index - 1)}
                               className="px-1 py-0.5 bg-gray-200 rounded hover:bg-gray-300"
                             >
-                              ↑
+                              <ArrowUp className="w-3 h-3" aria-hidden="true" />
                             </button>
                           )}
                           {index < imageInputs.length - 2 && (
@@ -428,7 +429,7 @@ const moveImage = (fromIndex, toIndex) => {
                               onClick={() => moveImage(index, index + 1)}
                               className="px-1 py-0.5 bg-gray-200 rounded hover:bg-gray-300"
                             >
-                              ↓
+                              <ArrowDown className="w-3 h-3" aria-hidden="true" />
                             </button>
                           )}
                         </div>

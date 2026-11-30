@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ArrowLeft, ArrowRight, Crop, X } from "lucide-react";
 import { addDoc, collection, serverTimestamp, doc, updateDoc } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, getStorage } from "./firebase";
@@ -23,7 +24,7 @@ function EditProductForm({ product, onCancel, onSave }) {
   const [season, setSeason] = useState(product.season || "Winter");
   const [isNew, setIsNew] = useState(product.newUntil ? true : false);
 
-  const [loading, setLoading] = useState(false); // ✅ Add loading state
+  const [loading, setLoading] = useState(false); // Add loading state
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [cropIndex, setCropIndex] = useState(null);
   const [cropperInstance, setCropperInstance] = useState(null);
@@ -111,7 +112,7 @@ function EditProductForm({ product, onCancel, onSave }) {
         createdAt: serverTimestamp(),
       });
 
-      onSave("✅ Edit submitted for admin review.");
+      onSave("Edit submitted for admin review.");
     } catch (err) {
       console.error("Error submitting edit:", err);
       alert("Error submitting edit");
@@ -124,7 +125,7 @@ function EditProductForm({ product, onCancel, onSave }) {
     <>
       {loading ? (
         <div className="flex flex-col items-center justify-center mt-10 space-y-2 text-gray-700">
-          <div className="text-4xl animate-spin-slow">🛒</div>
+          <div className="w-8 h-8 rounded-full border-[3px] border-brand-100 border-t-brand-800 animate-spin" />
           <p className="text-lg font-semibold">Uploading your edit...</p>
         </div>
       ) : (
@@ -175,14 +176,14 @@ function EditProductForm({ product, onCancel, onSave }) {
                     className="absolute bottom-[-10px] left-0 bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
                     title="Crop"
                   >
-                    ✂️
+                    <Crop className="w-3 h-3" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleImageRemove(url)}
                     className="absolute top-[-8px] right-[-8px] bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
                   >
-                    ✖
+                    <X className="w-3 h-3" aria-hidden="true" />
                   </button>
                   <div className="absolute bottom-[-10px] right-0 flex gap-1 text-xs">
                     {index > 0 && (
@@ -191,7 +192,7 @@ function EditProductForm({ product, onCancel, onSave }) {
                         onClick={() => moveExistingImage(index, index - 1)}
                         className="px-1 py-0.5 bg-gray-200 rounded hover:bg-gray-300"
                       >
-                        ←
+                        <ArrowLeft className="w-3 h-3" aria-hidden="true" />
                       </button>
                     )}
                     {index < existingImages.length - 1 && (
@@ -200,7 +201,7 @@ function EditProductForm({ product, onCancel, onSave }) {
                         onClick={() => moveExistingImage(index, index + 1)}
                         className="px-1 py-0.5 bg-gray-200 rounded hover:bg-gray-300"
                       >
-                        →
+                        <ArrowRight className="w-3 h-3" aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -250,14 +251,14 @@ function EditProductForm({ product, onCancel, onSave }) {
                       className="absolute bottom-[-10px] left-0 bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
                       title="Crop"
                     >
-                      ✂️
+                      <Crop className="w-3 h-3" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRemoveNewImage(index)}
                       className="absolute top-[-8px] right-[-8px] bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
                     >
-                      ✖
+                      <X className="w-3 h-3" aria-hidden="true" />
                     </button>
 
                     <div className="absolute bottom-[-10px] right-0 flex gap-1 text-xs">
@@ -267,7 +268,7 @@ function EditProductForm({ product, onCancel, onSave }) {
                           onClick={() => moveNewImage(index, index - 1)}
                           className="px-1 py-0.5 bg-gray-200 rounded hover:bg-gray-300"
                         >
-                          ←
+                          <ArrowLeft className="w-3 h-3" aria-hidden="true" />
                         </button>
                       )}
                       {index < newImageFiles.length - 1 && newImageFiles[index + 1] !== null && (
@@ -276,7 +277,7 @@ function EditProductForm({ product, onCancel, onSave }) {
                           onClick={() => moveNewImage(index, index + 1)}
                           className="px-1 py-0.5 bg-gray-200 rounded hover:bg-gray-300"
                         >
-                          →
+                          <ArrowRight className="w-3 h-3" aria-hidden="true" />
                         </button>
                       )}
                     </div>

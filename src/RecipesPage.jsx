@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import EmptyIcon from "./EmptyIcon";
 import { useSearchParams, Link } from "react-router-dom";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "./firebase";
-import { Search, Plus, X } from "lucide-react";
+import { Search, Plus, X, ChefHat } from "lucide-react";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import LazyImage from "./LazyImage";
@@ -108,7 +109,7 @@ export default function RecipesPage() {
 
           {filteredRecipes.length === 0 ? (
             <div className="card p-8 text-center mt-5">
-              <div className="text-4xl mb-2">🍳</div>
+              <EmptyIcon icon={ChefHat} />
               <p className="text-ink-muted">No recipes match your search.</p>
             </div>
           ) : (
@@ -128,7 +129,6 @@ export default function RecipesPage() {
                           src={cover}
                           alt={recipe.title}
                           className="w-full h-full object-cover"
-                          placeholder="🍳"
                           priority={recipeIdx < 2}
                         />
                         {recipe.images?.length > 1 && (
@@ -138,7 +138,9 @@ export default function RecipesPage() {
                         )}
                       </div>
                     ) : (
-                      <div className="aspect-[16/10] bg-amber-50 flex items-center justify-center text-4xl">🍽️</div>
+                      <div className="aspect-[16/10] bg-cream-100 flex items-center justify-center text-ink-faint">
+                        <ChefHat className="w-8 h-8" strokeWidth={1.5} />
+                      </div>
                     )}
                     <div className="p-4 flex-1 flex flex-col pointer-events-none">
                       <h2 className="font-semibold text-lg leading-snug">{recipe.title}</h2>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Sparkles } from "lucide-react";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
 import Navbar from "./Navbar";
@@ -37,12 +38,13 @@ export default function NewArrivals() {
           title="New arrivals"
           subtitle="The latest products added to Rater Joe's"
           objectPosition="center 40%"
+          showTitle={false}
         />
         <div className="container-page py-5 sm:py-8">
           <ProductGrid
             products={products}
             loading={loading}
-            emptyIcon="🆕"
+            emptyIcon={Sparkles}
             emptyText="No new arrivals at the moment."
           />
         </div>

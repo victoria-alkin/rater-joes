@@ -8,7 +8,7 @@ import ProductGrid from "./ProductGrid";
 import { seasonStyles } from "./ProductCard";
 import { seasonOrder, getCurrentSeason } from "./seasons";
 
-// 🌸 Season Images
+// Season images
 import winterImg from "./assets/winter.webp";
 import springImg from "./assets/spring2.webp";
 import summerImg from "./assets/summer.webp";
@@ -57,9 +57,10 @@ export default function Seasonal() {
       <main className="flex-grow">
         <PageBanner
           image={seasonImages[selected]}
-          title={`${seasonStyles[selected]?.emoji || ""} ${selected}`}
+          title={selected}
           subtitle={selected === currentSeason ? "In stores now, for a limited time" : "Limited-time seasonal favorites"}
           objectPosition="center 20%"
+          showTitle={false}
         />
 
         <div className="container-page py-4 sm:py-6">
@@ -72,7 +73,7 @@ export default function Seasonal() {
                 onClick={() => setSelected(season)}
                 className={`chip shrink-0 ${selected === season ? "chip-active" : ""}`}
               >
-                {seasonStyles[season]?.emoji} {season}
+                {season}
                 {season === currentSeason && (
                   <span
                     className={`ml-1 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full ${
@@ -94,7 +95,6 @@ export default function Seasonal() {
           <ProductGrid
             products={list}
             loading={loading}
-            emptyIcon={seasonStyles[selected]?.emoji || "🗓️"}
             emptyText={`No ${selected.toLowerCase()} products yet.`}
           />
         </div>

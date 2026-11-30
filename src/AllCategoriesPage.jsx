@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { ShoppingBasket } from "lucide-react";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import categories from "./categories";
@@ -44,7 +45,9 @@ export default function AllCategoriesPage() {
                     }
                   />
                 ) : (
-                  <div className="absolute inset-0 flex items-center justify-center text-4xl">🛒</div>
+                  <div className="absolute inset-0 flex items-center justify-center text-white/70">
+                    <ShoppingBasket className="w-10 h-10" strokeWidth={1.5} />
+                  </div>
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
                 <h2 className="absolute left-3 right-3 bottom-2.5 sm:left-4 sm:bottom-3.5 text-white font-semibold text-[15px] sm:text-lg leading-tight drop-shadow">

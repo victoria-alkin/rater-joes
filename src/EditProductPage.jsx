@@ -55,7 +55,7 @@ export default function EditProductPage() {
         <Navbar />
         <main className="flex-grow flex items-center justify-center">
           <div className="text-center">
-            <div className="text-4xl animate-spin-slow mb-4">🛒</div>
+            <div className="w-8 h-8 rounded-full border-[3px] border-brand-100 border-t-brand-800 animate-spin mx-auto mb-4" />
             <p className="text-lg font-semibold">Loading product...</p>
           </div>
         </main>

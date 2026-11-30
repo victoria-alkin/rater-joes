@@ -5,7 +5,14 @@ import { Plus } from "lucide-react";
  * Image banner with the page title overlaid. Used by listing pages
  * (New Arrivals, Seasonal, etc.) so they share one look.
  */
-export default function PageBanner({ image, title, subtitle, objectPosition = "center", addLink = "/add-item" }) {
+export default function PageBanner({
+  image,
+  title,
+  subtitle,
+  objectPosition = "center",
+  addLink = "/add-item",
+  showTitle = true, // false when the artwork already has the title painted in
+}) {
   return (
     <section className="relative h-40 sm:h-60 overflow-hidden bg-brand-800">
       {image && (
@@ -17,11 +24,13 @@ export default function PageBanner({ image, title, subtitle, objectPosition = "c
           fetchpriority="high"
         />
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+      {showTitle && <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />}
       <div className="relative container-page h-full flex items-end justify-between gap-3 pb-4 sm:pb-6 text-white">
         <div className="min-w-0">
-          <h1 className="font-display text-3xl sm:text-5xl font-semibold leading-tight">{title}</h1>
-          {subtitle && <p className="text-sm sm:text-base text-white/85 mt-0.5">{subtitle}</p>}
+          <h1 className={showTitle ? "font-display text-3xl sm:text-5xl font-semibold leading-tight" : "sr-only"}>
+            {title}
+          </h1>
+          {showTitle && subtitle && <p className="text-sm sm:text-base text-white/85 mt-0.5">{subtitle}</p>}
         </div>
         {addLink && (
           <Link

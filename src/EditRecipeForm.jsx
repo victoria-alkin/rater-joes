@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   doc,
@@ -327,7 +328,7 @@ export default function EditRecipeForm() {
                       onClick={() => handleRemoveExistingImage(index)}
                       className="absolute top-[-8px] right-[-8px] bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
                     >
-                      ✖
+                      <X className="w-3 h-3" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -377,7 +378,7 @@ export default function EditRecipeForm() {
                           onClick={() => handleRemoveNewImage(index)}
                           className="ml-2 bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
                         >
-                          ✖
+                          <X className="w-3 h-3" aria-hidden="true" />
                         </button>
                         <button
                           type="button"

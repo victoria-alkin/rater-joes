@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import EmptyIcon from "./EmptyIcon";
 import { db } from './firebase';
 import { collection, getDocs, query, where, Timestamp, documentId } from 'firebase/firestore';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { Link } from 'react-router-dom';
-import { Flame, Star, BookOpen, ChevronRight } from 'lucide-react';
+import { Flame, Star, BookOpen, ChevronRight } from "lucide-react";
 
 function get14DaysAgo() {
   const now = new Date();
@@ -127,7 +128,7 @@ export default function TrendingPage() {
           </ul>
         ) : trendingProducts.length === 0 ? (
           <div className="card p-8 text-center">
-            <div className="text-4xl mb-2">🕵️</div>
+            <EmptyIcon icon={Flame} />
             <p className="text-ink-muted">No trending products found for the last 14 days.</p>
           </div>
         ) : (

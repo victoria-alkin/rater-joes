@@ -116,7 +116,7 @@ export default function PendingReviewImages() {
       <Navbar />
 
       <main className="flex-grow max-w-4xl mx-auto px-4 py-10">
-        <h1 className="text-3xl font-bold mb-6">🖼️ Review Images Pending Approval</h1>
+        <h1 className="text-3xl font-bold mb-6">Review Images Pending Approval</h1>
 
         {pendingImages.length === 0 ? (
           <p className="text-gray-500">No images awaiting moderation.</p>
@@ -136,13 +136,13 @@ export default function PendingReviewImages() {
                     onClick={() => approveImage(img.ref)}
                     className="px-4 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
                   >
-                    ✅ Approve
+                    Approve
                   </button>
                   <button
                     onClick={() => deleteImage(img.ref)}
                     className="px-4 py-1 text-sm bg-red-600 text-white rounded hover:bg-red-700"
                   >
-                    ❌ Delete
+                    Delete
                   </button>
                 </div>
               </div>

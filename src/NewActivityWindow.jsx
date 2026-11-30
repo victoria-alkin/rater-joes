@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
 import { db } from "./firebase";
 import { useNavigate } from "react-router-dom";
+import { MessageCircle, ChefHat } from "lucide-react";
 
 export default function NewActivityWindow() {
   const [posts, setPosts] = useState([]);
@@ -105,7 +106,9 @@ export default function NewActivityWindow() {
                   onClick={() => handleClick(item)}
                   className="w-full text-left px-4 py-2.5 hover:bg-cream-100 active:bg-cream-100 transition flex gap-2.5"
                 >
-                  <span className="shrink-0">{item.type === "post" ? "💬" : "🍽️"}</span>
+                  <span className="shrink-0 mt-0.5 text-ink-faint">
+                    {item.type === "post" ? <MessageCircle className="w-4 h-4" /> : <ChefHat className="w-4 h-4" />}
+                  </span>
                   <span className="min-w-0">
                     <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
                       {item.type === "post" ? "New post" : "New recipe"}

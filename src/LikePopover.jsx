@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ThumbsUp } from "lucide-react";
 
 export default function LikePopover({ likers = [], onClick }) {
   const [show, setShow] = useState(false);
@@ -10,8 +11,8 @@ export default function LikePopover({ likers = [], onClick }) {
       onMouseLeave={() => setShow(false)}
       onClick={onClick}
     >
-      <span className="cursor-pointer text-sm text-gray-700 hover:text-blue-600 select-none">
-        👍 {likers.length}
+      <span className="cursor-pointer text-sm text-gray-700 hover:text-blue-600 select-none inline-flex items-center gap-1">
+        <ThumbsUp className="w-4 h-4" /> {likers.length}
       </span>
 
       {show && likers.length > 0 && (
@@ -19,7 +20,7 @@ export default function LikePopover({ likers = [], onClick }) {
           <p className="font-semibold mb-1">Liked by:</p>
           <ul className="space-y-0.5 max-h-40 overflow-y-auto">
             {likers.map((name, idx) => (
-              <li key={idx}>• {name}</li>
+              <li key={idx}>{name}</li>
             ))}
           </ul>
         </div>

@@ -30,9 +30,8 @@ const TrendingPage = lazy(() => import('./TrendingPage.jsx'));
 
 function Loader() {
   return (
-    <div style={{ textAlign: 'center', marginTop: '3rem' }}>
-      <div className="text-4xl animate-spin-slow mx-auto mb-4">🛒</div>
-      <span className="text-rose-700 font-semibold">Loading...</span>
+    <div className="min-h-[60vh] flex items-center justify-center" role="status" aria-label="Loading">
+      <div className="w-8 h-8 rounded-full border-[3px] border-brand-100 border-t-brand-800 animate-spin" />
     </div>
   );
 }
