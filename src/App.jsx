@@ -27,6 +27,11 @@ function slugifyCategory(category) {
     .replace(/(^-|-$)+/g, "");
 }
 
+// Background color of the hero artwork, so the mobile hero blends into it
+const HERO_CREAM = "#f6f0e0";
+// How far (as % of the image width) to slide the produce strip left on phones
+const HERO_MOBILE_SHIFT = 4;
+
 const quickLinks = [
   { to: "/new-arrivals", label: "New", sub: "Just added", icon: Sparkles, tint: "bg-brand-50 text-brand-800" },
   { to: "/seasonal", label: "Seasonal", sub: "Limited time", icon: Leaf, tint: "bg-green-50 text-green-800" },
@@ -93,11 +98,11 @@ export default function App() {
       <main className="flex-grow">
         {/* ───── Hero (desktop: original centered-box design) ───── */}
         <section
-          className="hidden lg:block relative bg-cover bg-center bg-no-repeat h-[28rem]"
+          className="hidden lg:block relative bg-cover bg-center bg-no-repeat h-[20rem]"
           style={{ backgroundImage: `url(${groceriesImage})` }}
         >
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="bg-rose-800/80 w-[60%] text-white text-center p-6 rounded shadow-lg">
+            <div className="bg-rose-800/80 w-[75%] max-w-5xl text-white text-center px-10 py-8 rounded shadow-lg">
               <h2 className="text-4xl font-bold mb-4">Explore Trader Joe's Reviews</h2>
               <p className="text-lg mb-4">
                 Find the top-rated products and share your own feedback with the community.
@@ -124,16 +129,45 @@ export default function App() {
           </div>
         </section>
 
-        {/* ───── Hero (phones & tablets) ───── */}
-        <section className="lg:hidden relative overflow-hidden">
-          {/* The artwork has two rows of produce. On phones, scale it up so only
-              the top row (top ~40% of the image) fills the hero. */}
+        {/* ───── Hero (phones) ─────
+            Text on the artwork's own cream color, with a strip showing just the
+            top row of produce (the top ~40% of the image) underneath. */}
+        <section className="sm:hidden" style={{ backgroundColor: HERO_CREAM }}>
+          <div className="container-page pt-7 pb-3 text-center">
+            <h1 className="font-display text-[1.9rem] leading-[1.1] font-semibold text-brand-800">
+              Explore Trader Joe's reviews
+            </h1>
+            <p className="mt-2 text-[15px] text-ink-muted max-w-xs mx-auto">
+              Find the top-rated products and share your own feedback with the community.
+            </p>
+            {!user && (
+              <Link to="/login" className="btn-primary mt-4 h-10 px-5">
+                Log in to review
+              </Link>
+            )}
+          </div>
+          <div className="relative h-[150px] overflow-hidden">
+            <img
+              src={groceriesImage}
+              alt=""
+              className="absolute top-0 left-0 w-auto max-w-none"
+              style={{ height: "250%", transform: `translateX(-${HERO_MOBILE_SHIFT}%)` }}
+              fetchpriority="high"
+            />
+            {/* Soften the top edge into the cream background */}
+            <div
+              className="absolute inset-x-0 top-0 h-8"
+              style={{ background: `linear-gradient(to bottom, ${HERO_CREAM}, transparent)` }}
+            />
+          </div>
+        </section>
+
+        {/* ───── Hero (tablets) ───── */}
+        <section className="hidden sm:block lg:hidden relative overflow-hidden">
           <img
             src={groceriesImage}
             alt=""
-            className="absolute top-0 left-1/2 -translate-x-1/2 h-[250%] w-auto max-w-none
-              sm:inset-0 sm:left-0 sm:translate-x-0 sm:w-full sm:h-full sm:max-w-full sm:object-cover"
-            fetchpriority="high"
+            className="absolute inset-0 w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/60 to-brand-900/30" />
           <div className="relative container-page pt-10 pb-14 sm:pt-20 sm:pb-24 text-white">
