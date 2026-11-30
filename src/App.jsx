@@ -7,7 +7,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
 import { Link } from "react-router-dom";
-import { Search, X, ChevronRight, Sparkles, Leaf, Flame, LayoutGrid } from "lucide-react";
+import { Search, X, ChevronRight, LayoutGrid } from "lucide-react";
 import "./index.css";
 
 import { useAuth } from "./AuthContext";
@@ -18,6 +18,13 @@ import groceriesImage from "./assets/groceries.webp";
 import ProductCard from "./ProductCard";
 import NewActivityWindow from "./NewActivityWindow";
 import usePageTracking from "./usePageTracking";
+import { getCurrentSeason } from "./seasons";
+import tileNew from "./assets/tiles/new.webp";
+import tileTrending from "./assets/tiles/trending.webp";
+import tileWinter from "./assets/tiles/winter.webp";
+import tileSpring from "./assets/tiles/spring.webp";
+import tileSummer from "./assets/tiles/summer.webp";
+import tileFall from "./assets/tiles/fall.webp";
 
 // Helper to slugify category names for URLs
 function slugifyCategory(category) {
@@ -32,10 +39,13 @@ const HERO_CREAM = "#f6f0e0";
 // How far (as % of the image width) to slide the produce strip left on phones
 const HERO_MOBILE_SHIFT = 4;
 
+// Small pre-cropped artwork for the quick-link tiles (seasonal one follows the calendar)
+const seasonTiles = { Winter: tileWinter, Spring: tileSpring, Summer: tileSummer, Fall: tileFall };
+
 const quickLinks = [
-  { to: "/new-arrivals", label: "New", sub: "Just added", icon: Sparkles, tint: "bg-brand-50 text-brand-800" },
-  { to: "/seasonal", label: "Seasonal", sub: "Limited time", icon: Leaf, tint: "bg-green-50 text-green-800" },
-  { to: "/trending", label: "Trending", sub: "Top this week", icon: Flame, tint: "bg-amber-50 text-amber-800" },
+  { to: "/new-arrivals", label: "New", sub: "Just added", image: tileNew },
+  { to: "/seasonal", label: "Seasonal", sub: "Limited time", image: seasonTiles[getCurrentSeason()] },
+  { to: "/trending", label: "Trending", sub: "Top this week", image: tileTrending },
 ];
 
 export default function App() {
@@ -239,18 +249,22 @@ export default function App() {
           <>
             {/* ───── Quick links ───── */}
             <div className="container-page mt-5 grid grid-cols-3 gap-2 sm:gap-3 max-w-2xl sm:mx-0 lg:mx-auto lg:max-w-6xl">
-              {quickLinks.map(({ to, label, sub, icon: Icon, tint }) => (
+              {quickLinks.map(({ to, label, sub, image }) => (
                 <Link
                   key={to}
                   to={to}
-                  className="card flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 p-3 active:scale-[0.97] transition sm:hover:shadow-lift"
+                  className="group card overflow-hidden flex flex-col sm:flex-row sm:min-h-[76px] active:scale-[0.97] transition sm:hover:shadow-lift"
                 >
-                  <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${tint}`}>
-                    <Icon className="w-5 h-5" />
+                  <span className="relative block h-16 sm:h-auto sm:w-32 shrink-0 overflow-hidden bg-cream-100">
+                    <img
+                      src={image}
+                      alt=""
+                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 sm:group-hover:scale-105"
+                    />
                   </span>
-                  <span>
-                    <span className="block text-sm font-semibold leading-tight">{label}</span>
-                    <span className="block text-[11px] text-ink-muted">{sub}</span>
+                  <span className="block px-3 py-2 sm:px-4 sm:py-3 sm:self-center">
+                    <span className="block text-sm sm:text-base font-semibold leading-tight">{label}</span>
+                    <span className="block text-[11px] sm:text-xs text-ink-muted">{sub}</span>
                   </span>
                 </Link>
               ))}

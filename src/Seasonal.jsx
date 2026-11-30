@@ -6,6 +6,7 @@ import Footer from "./Footer";
 import PageBanner from "./PageBanner";
 import ProductGrid from "./ProductGrid";
 import { seasonStyles } from "./ProductCard";
+import { seasonOrder, getCurrentSeason } from "./seasons";
 
 // 🌸 Season Images
 import winterImg from "./assets/winter.webp";
@@ -20,15 +21,6 @@ const seasonImages = {
   Fall: fallImg,
 };
 
-const seasonOrder = ["Winter", "Spring", "Summer", "Fall"];
-
-function getCurrentSeason() {
-  const month = new Date().getMonth();
-  if (month <= 1 || month === 11) return "Winter";
-  if (month >= 2 && month <= 4) return "Spring";
-  if (month >= 5 && month <= 7) return "Summer";
-  return "Fall";
-}
 
 export default function Seasonal() {
   const [seasonalProducts, setSeasonalProducts] = useState({});
