@@ -130,23 +130,26 @@ export default function App() {
         </section>
 
         {/* ───── Hero (phones) ─────
-            Text on the artwork's own cream color, with a strip showing just the
-            top row of produce (the top ~40% of the image) underneath. */}
-        <section className="sm:hidden" style={{ backgroundColor: HERO_CREAM }}>
-          <div className="container-page pt-4 pb-2 text-center">
-            <h1 className="font-display text-[1.6rem] leading-[1.1] font-semibold text-brand-800">
-              Explore Trader Joe's reviews
-            </h1>
-            <p className="mt-1.5 text-[13.5px] leading-snug text-ink-muted max-w-xs mx-auto">
-              Find the top-rated products and share your own feedback with the community.
-            </p>
-            {!user && (
-              <Link to="/login" className="btn-primary mt-3 h-9 px-4">
-                Log in to review
-              </Link>
-            )}
+            A red text box (echoing the desktop banner) on the artwork's cream
+            color, overlapping a strip showing just the top row of produce
+            (the top ~40% of the image). */}
+        <section className="sm:hidden pt-3" style={{ backgroundColor: HERO_CREAM }}>
+          <div className="container-page relative z-10">
+            <div className="bg-rose-800/90 text-white text-center rounded-xl shadow-lg px-3 py-3.5">
+              <h1 className="font-display text-[1.4rem] leading-[1.15] font-semibold">
+                Explore Trader Joe's reviews
+              </h1>
+              <p className="mt-1.5 text-[13.5px] leading-snug text-white/85 max-w-xs mx-auto">
+                Find the top-rated products and share your own feedback with the community.
+              </p>
+              {!user && (
+                <Link to="/login" className="btn mt-3 h-9 px-4 bg-white text-brand-800 hover:bg-brand-50">
+                  Log in to review
+                </Link>
+              )}
+            </div>
           </div>
-          <div className="relative h-[110px] overflow-hidden">
+          <div className="relative h-[120px] overflow-hidden -mt-3">
             <img
               src={groceriesImage}
               alt=""
@@ -186,7 +189,7 @@ export default function App() {
         </section>
 
         {/* ───── Search (overlaps hero) ───── */}
-        <div id="search-section" className="container-page -mt-6 lg:mt-6 relative z-10">
+        <div id="search-section" className="container-page -mt-3 sm:-mt-6 lg:mt-6 relative z-10">
           <div className="relative max-w-2xl lg:mx-auto">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-faint pointer-events-none" />
             <input
