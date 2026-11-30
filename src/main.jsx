@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import './index.css'
 import { AuthProvider } from "./AuthContext";
 import { HelmetProvider } from "react-helmet-async";
+import { FeedbackHost } from "./feedback";
 
 // Lazy load all major route components
 const App = lazy(() => import('./App.jsx'));
@@ -66,6 +67,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/trending" element={<TrendingPage />} />
             </Routes>
           </Suspense>
+          <FeedbackHost />
         </BrowserRouter>
       </AuthProvider>
     </HelmetProvider>

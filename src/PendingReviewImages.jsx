@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { notify, confirmDialog } from "./feedback";
 import {
   collectionGroup,
   updateDoc,
@@ -83,7 +84,7 @@ export default function PendingReviewImages() {
   };
 
   const deleteImage = async (ref) => {
-    if (confirm("Are you sure you want to delete this image?")) {
+    if ((await confirmDialog("Are you sure you want to delete this image?"))) {
       try {
         // Step 1: Delete from storage
         const docSnap = await getDoc(ref);
@@ -102,7 +103,7 @@ export default function PendingReviewImages() {
         setPendingImages((prev) => prev.filter((img) => img.ref.id !== ref.id));
       } catch (err) {
         console.error("❌ Failed to delete image:", err);
-        alert("Failed to delete image.");
+        notify("Failed to delete image.");
       }
     }
   };

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { notify, confirmDialog } from "./feedback";
 import { Heart, Link2 } from "lucide-react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import {
   doc,
   getDoc,
@@ -51,6 +52,7 @@ function UniversalWhatsappShareButton({ url }) {
 }
 
 export default function RecipeDetailPage() {
+  const navigate = useNavigate();
   const { id } = useParams();
   const { user } = useAuth();
   const [recipe, setRecipe] = useState(null);
@@ -152,12 +154,12 @@ export default function RecipeDetailPage() {
   };
 
   const handleDeleteComment = async (commentId) => {
-    if (!confirm("Are you sure you want to delete this comment?")) return;
+    if (!(await confirmDialog("Are you sure you want to delete this comment?"))) return;
     try {
       await deleteDoc(doc(db, "recipes", id, "comments", commentId));
     } catch (err) {
       console.error("Failed to delete comment:", err);
-      alert("Failed to delete comment.");
+      notify("Failed to delete comment.");
     }
   };
 
@@ -176,7 +178,7 @@ export default function RecipeDetailPage() {
         setIsSaved(true);
       }
     } catch (e) {
-      alert('Failed to update saved status.');
+      notify('Failed to update saved status.');
     } finally {
       setSaving(false);
     }
@@ -332,7 +334,7 @@ export default function RecipeDetailPage() {
         <div className="flex gap-3 mt-2">
           {(isAdmin || user?.uid === recipe.userId) && (
             <button
-              onClick={() => (window.location.href = `/edit-recipe/${id}`)}
+              onClick={() => navigate(`/edit-recipe/${id}`)}
               className="btn-primary btn-sm "
             >
               Edit Recipe
@@ -343,7 +345,7 @@ export default function RecipeDetailPage() {
             <button
               disabled={deleting}
               onClick={async () => {
-                if (!confirm("Are you sure you want to delete this recipe?")) return;
+                if (!(await confirmDialog("Are you sure you want to delete this recipe?"))) return;
                 setDeleting(true);
                 try {
                   const { ref, deleteObject } = await import("firebase/storage");
@@ -370,7 +372,7 @@ export default function RecipeDetailPage() {
                         console.log("Deleted image from storage:", path);
                       } catch (imgErr) {
                         console.error("Failed to delete image from storage:", url, imgErr);
-                        alert("Failed to delete one or more images. Aborting deletion.");
+                        notify("Failed to delete one or more images. Aborting deletion.");
                         setDeleting(false);
                         return;
                       }
@@ -387,7 +389,7 @@ export default function RecipeDetailPage() {
                     console.log("Deleted all comments for recipe");
                   } catch (commentErr) {
                     console.error("Failed to delete comments:", commentErr);
-                    alert("Failed to delete comments. Aborting deletion.");
+                    notify("Failed to delete comments. Aborting deletion.");
                     setDeleting(false);
                     return;
                   }
@@ -397,20 +399,20 @@ export default function RecipeDetailPage() {
                     console.log("Deleted recipe document");
                   } catch (docErr) {
                     if (docErr.code === "permission-denied") {
-                      alert("Permission denied. You do not have rights to delete this recipe.");
+                      notify("Permission denied. You do not have rights to delete this recipe.");
                     } else if (docErr.code === "not-found") {
-                      alert("Recipe not found. It may have already been deleted.");
+                      notify("Recipe not found. It may have already been deleted.");
                     } else {
-                      alert("Failed to delete recipe document: " + docErr.message);
+                      notify("Failed to delete recipe document: " + docErr.message);
                     }
                     setDeleting(false);
                     return;
                   }
-                  alert("Recipe and all related data deleted.");
-                  window.location.href = "/recipes";
+                  notify("Recipe and all related data deleted.");
+                  navigate("/recipes");
                 } catch (err) {
                   console.error("Unexpected error during deletion:", err);
-                  alert("Unexpected error during deletion: " + (err.message || err));
+                  notify("Unexpected error during deletion: " + (err.message || err));
                   setDeleting(false);
                 }
               }}

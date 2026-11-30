@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { notify, confirmDialog } from "./feedback";
 import {
   X,
   Heart,
@@ -22,6 +23,7 @@ import {
   setDoc,
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
+import shrinkImage from "./utils/shrinkImage";
 import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
 import Navbar from "./Navbar";
@@ -329,7 +331,7 @@ export default function ChatBoard() {
       await Promise.all(
         newPostImages.filter(Boolean).map(async (file) => {
           const imageRef = ref(await getStorage(), `chat-images/${Date.now()}-${file.name}`);
-          await uploadBytes(imageRef, file);
+          await uploadBytes(imageRef, await shrinkImage(file));
           imageUrls.push(await getDownloadURL(imageRef));
         })
       );
@@ -353,7 +355,7 @@ export default function ChatBoard() {
       setComposerOpen(false);
     } catch (err) {
       console.error("Failed to post:", err);
-      alert("Sorry, your post couldn't be published. Please try again.");
+      notify("Sorry, your post couldn't be published. Please try again.");
     } finally {
       setPosting(false);
     }
@@ -383,7 +385,7 @@ export default function ChatBoard() {
     let imageUrl = "";
     if (image) {
       const imageRef = ref(await getStorage(), `chat-images/${Date.now()}-${image.name}`);
-      await uploadBytes(imageRef, image);
+      await uploadBytes(imageRef, await shrinkImage(image));
       imageUrl = await getDownloadURL(imageRef);
     }
 
@@ -457,7 +459,7 @@ export default function ChatBoard() {
 
   // ── Deleting ──
   const deletePost = async (postId, imageUrls = []) => {
-    if (!window.confirm("Are you sure you want to delete this post?")) return;
+    if (!(await confirmDialog("Are you sure you want to delete this post?"))) return;
     try {
       const commentsSnapshot = await getDocs(collection(db, "chat_posts", postId, "comments"));
       for (const docSnap of commentsSnapshot.docs) {
@@ -475,12 +477,12 @@ export default function ChatBoard() {
       await deleteDoc(doc(db, "chat_posts", postId));
     } catch (err) {
       console.error("Error deleting post:", err);
-      alert("Failed to delete post.");
+      notify("Failed to delete post.");
     }
   };
 
   const deleteComment = async (postId, commentId, imageUrl) => {
-    if (!window.confirm("Are you sure you want to delete this comment?")) return;
+    if (!(await confirmDialog("Are you sure you want to delete this comment?"))) return;
     try {
       if (imageUrl) {
         await deleteObject(ref(await getStorage(), imageUrl)).catch(() => {});
@@ -488,7 +490,7 @@ export default function ChatBoard() {
       await deleteDoc(doc(db, "chat_posts", postId, "comments", commentId));
     } catch (err) {
       console.error("Error deleting comment:", err);
-      alert("Failed to delete comment.");
+      notify("Failed to delete comment.");
     }
   };
 

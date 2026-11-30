@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { notify } from "./feedback";
 import { ArrowLeft, ArrowRight, Crop, X } from "lucide-react";
 import { addDoc, collection, serverTimestamp, doc, updateDoc } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import shrinkImage from "./utils/shrinkImage";
 import { db, getStorage } from "./firebase";
 import categories from "./categories";
 import { useAuth } from "./AuthContext";
@@ -84,7 +86,7 @@ function EditProductForm({ product, onCancel, onSave }) {
           return (async () => {
             const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
             const imageRef = ref(storage, `product-images/${uniqueSuffix}-${file.name}`);
-            await uploadBytes(imageRef, file);
+            await uploadBytes(imageRef, await shrinkImage(file));
             const url = await getDownloadURL(imageRef);
             return { index, url };
           })();
@@ -115,7 +117,7 @@ function EditProductForm({ product, onCancel, onSave }) {
       onSave("Edit submitted for admin review.");
     } catch (err) {
       console.error("Error submitting edit:", err);
-      alert("Error submitting edit");
+      notify("Error submitting edit");
     } finally {
       setLoading(false);
     }

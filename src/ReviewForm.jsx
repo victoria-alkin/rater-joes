@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { notify } from "./feedback";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import shrinkImage from "./utils/shrinkImage";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db, getStorage } from "./firebase";
 import { useParams } from "react-router-dom";
@@ -48,7 +50,7 @@ export default function ReviewForm({ onSubmit }) {
 
     try {
       if (!user) {
-        alert("You must be logged in to submit a review.");
+        notify("You must be logged in to submit a review.");
         return;
       }
 
@@ -72,7 +74,7 @@ export default function ReviewForm({ onSubmit }) {
           const uniqueName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
           const storage = await getStorage();
           const storageRef = ref(storage, `review-images/${uniqueName}-${file.name}`);
-          await uploadBytes(storageRef, file);
+          await uploadBytes(storageRef, await shrinkImage(file));
           const url = await getDownloadURL(storageRef);
 
           await addDoc(collection(db, `reviews/${reviewRef.id}/images`), {
@@ -92,7 +94,7 @@ export default function ReviewForm({ onSubmit }) {
       setIsOpen(false); // Close the form after successful submission
     } catch (err) {
       console.error("Error submitting review:", err);
-      alert("Failed to submit review. Please try again.");
+      notify("Failed to submit review. Please try again.");
     } finally {
       setSubmitting(false);
     }

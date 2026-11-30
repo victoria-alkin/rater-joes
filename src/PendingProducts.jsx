@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { notify, confirmDialog } from "./feedback";
 import {
   collection,
   query,
@@ -67,7 +68,7 @@ export default function PendingProducts() {
     const existingSnap = await getDoc(refToProduct);
   
     if (!existingSnap.exists()) {
-      alert("The original product no longer exists.");
+      notify("The original product no longer exists.");
       return;
     }
   
@@ -96,16 +97,16 @@ export default function PendingProducts() {
 
       await updateDoc(doc(db, "product_edits", edit.id), { approved: true });
 
-      alert("Edit applied!");
+      notify("Edit applied!");
       setEditProposals((prev) => prev.filter((e) => e.id !== edit.id));
     } catch (err) {
       console.error("❌ Failed to apply edit:", err);
-      alert("Failed to apply edit.");
+      notify("Failed to apply edit.");
     }
   };  
 
   const rejectEdit = async (id) => {
-    if (confirm("Delete this proposed edit?")) {
+    if ((await confirmDialog("Delete this proposed edit?"))) {
       try {
         const editRef = doc(db, "product_edits", id);
         const editSnap = await getDoc(editRef);
@@ -129,7 +130,7 @@ export default function PendingProducts() {
         await deleteDoc(editRef);
       } catch (err) {
         console.error("❌ Failed to delete proposed edit:", err);
-        alert("Failed to delete edit.");
+        notify("Failed to delete edit.");
       }
     }
   };  
@@ -139,7 +140,7 @@ export default function PendingProducts() {
   };
 
   const rejectProduct = async (id) => {
-    if (confirm("Are you sure you want to delete this product?")) {
+    if ((await confirmDialog("Are you sure you want to delete this product?"))) {
       try {
         // Step 1: Get the product doc
         const productRef = doc(db, "products", id);
@@ -167,7 +168,7 @@ export default function PendingProducts() {
         await deleteDoc(productRef);
       } catch (err) {
         console.error("❌ Failed to delete product and images:", err);
-        alert("Failed to delete product.");
+        notify("Failed to delete product.");
       }
     }
   };

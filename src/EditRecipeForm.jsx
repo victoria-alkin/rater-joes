@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { notify } from "./feedback";
 import { X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -9,6 +10,7 @@ import {
   getDocs,
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
+import shrinkImage from "./utils/shrinkImage";
 import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
 import Navbar from "./Navbar";
@@ -57,7 +59,7 @@ export default function EditRecipeForm() {
         const data = snapshot.data();
 
         if (user.uid !== data.userId && !userProfile.isAdmin) {
-          alert("You are not authorized to edit this recipe.");
+          notify("You are not authorized to edit this recipe.");
           navigate("/recipes");
           return;
         }
@@ -131,7 +133,7 @@ export default function EditRecipeForm() {
     const uploadPromises = imageInputs.filter(Boolean).map(async (file) => {
       const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
       const imageRef = ref(await getStorage(), `recipe-images/${uniqueSuffix}-${file.name}`);
-      await uploadBytes(imageRef, file);
+      await uploadBytes(imageRef, await shrinkImage(file));
       const url = await getDownloadURL(imageRef);
       newImageUrls.push(url);
     });
@@ -185,7 +187,7 @@ export default function EditRecipeForm() {
       ...(isAuthor ? { nickname: includeName ? nickname : null } : {}),
     });
   
-    alert("Recipe updated!");
+    notify("Recipe updated!");
     navigate(`/recipes/${id}`);
   };  
 
@@ -527,7 +529,7 @@ export default function EditRecipeForm() {
                       const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
                       const fileName = `cropped-${uniqueSuffix}.png`;
                       const imageRef = ref(await getStorage(), `recipe-images/${fileName}`);
-                      await uploadBytes(imageRef, blob);
+                      await uploadBytes(imageRef, await shrinkImage(blob));
                       const url = await getDownloadURL(imageRef);
                       // Delete old image from storage
                       try {

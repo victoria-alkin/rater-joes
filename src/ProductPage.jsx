@@ -1,4 +1,5 @@
 import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
+import { notify, confirmDialog } from "./feedback";
 import { useState, useEffect } from "react";
 import { db, getStorage } from "./firebase";
 import {
@@ -120,7 +121,7 @@ export default function ProductPage() {
   const handleReviewSubmit = () => setReviewVersion((v) => v + 1);
 
   const handleDeleteReview = async (reviewId) => {
-    const confirmed = window.confirm("Are you sure you want to delete this review?");
+    const confirmed = (await confirmDialog("Are you sure you want to delete this review?"));
     if (!confirmed) return;
 
     try {
@@ -143,12 +144,12 @@ export default function ProductPage() {
       setReviews((prev) => prev.filter((r) => r.id !== reviewId));
     } catch (err) {
       console.error("Failed to delete review:", err);
-      alert("Could not delete review.");
+      notify("Could not delete review.");
     }
   };
 
   const handleDeleteProduct = async () => {
-    if (!window.confirm("Are you sure you want to delete this product, its reviews, and all images?")) return;
+    if (!(await confirmDialog("Are you sure you want to delete this product, its reviews, and all images?"))) return;
   
     try {
       // 1. Delete product images
@@ -190,11 +191,11 @@ export default function ProductPage() {
       await deleteDoc(doc(db, "products", id));
   
       // 4. Navigate away
-      alert("Product deleted.");
-      window.location.href = "/";
+      notify("Product deleted.");
+      navigate("/");
     } catch (err) {
       console.error("Error deleting product:", err);
-      alert("Failed to delete product.");
+      notify("Failed to delete product.");
     }
   };  
 
@@ -254,7 +255,7 @@ export default function ProductPage() {
         setIsSaved(true);
       }
     } catch (e) {
-      alert('Failed to update saved status.');
+      notify('Failed to update saved status.');
     } finally {
       setSaving(false);
     }

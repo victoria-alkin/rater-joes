@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { notify, confirmDialog } from "./feedback";
 import {
   collection,
   query,
@@ -57,11 +58,11 @@ export default function PendingRecipes() {
 
   const approveRecipe = async (id) => {
     await updateDoc(doc(db, "recipes", id), { approved: true });
-    alert("Recipe approved!");
+    notify("Recipe approved!");
   };
 
   const rejectRecipe = async (id) => {
-    if (!confirm("Are you sure you want to delete this recipe?")) return;
+    if (!(await confirmDialog("Are you sure you want to delete this recipe?"))) return;
 
     try {
       const recipeRef = doc(db, "recipes", id);
@@ -83,10 +84,10 @@ export default function PendingRecipes() {
       }
 
       await deleteDoc(recipeRef);
-      alert("Recipe deleted.");
+      notify("Recipe deleted.");
     } catch (err) {
       console.error("Error deleting recipe:", err);
-      alert("Failed to delete recipe.");
+      notify("Failed to delete recipe.");
     }
   };
 

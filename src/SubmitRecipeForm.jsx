@@ -11,6 +11,7 @@ import {
   doc,
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import shrinkImage from "./utils/shrinkImage";
 import { useAuth } from "./AuthContext";
 import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
@@ -124,7 +125,7 @@ export default function SubmitRecipeForm() {
       .map(async (file) => {
         const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
         const imageRef = ref(await getStorage(), `recipe-images/${uniqueSuffix}-${file.name}`);
-        await uploadBytes(imageRef, file);
+        await uploadBytes(imageRef, await shrinkImage(file));
         const url = await getDownloadURL(imageRef);
         imageUrls.push(url);
       });

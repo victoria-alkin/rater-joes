@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { notify } from "./feedback";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import emailjs from "emailjs-com";
@@ -32,7 +33,7 @@ export default function Contact() {
       setTimeout(() => setSuccess(false), 4000);
     } catch (err) {
       console.error("Failed to send email:", err);
-      alert("Something went wrong. Try again later.");
+      notify("Something went wrong. Try again later.");
     }
   };
 

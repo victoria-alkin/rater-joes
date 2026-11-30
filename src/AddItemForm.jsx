@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { notify } from "./feedback";
 import { ArrowDown, ArrowUp, Crop, X } from "lucide-react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import {
@@ -218,7 +219,7 @@ const moveImage = (fromIndex, toIndex) => {
       setUploadProgress(1);
     } catch (err) {
       console.error("❌ Error submitting product:", err);
-      alert("Error adding product");
+      notify("Error adding product");
     } finally {
       setLoading(false);
     }

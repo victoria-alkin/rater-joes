@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
+import { notify, confirmDialog } from "./feedback";
 import { X } from "lucide-react";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
+import shrinkImage from "./utils/shrinkImage";
 import { collection, updateDoc, doc, getDoc, addDoc, deleteDoc, getDocs, serverTimestamp } from "firebase/firestore";
 import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
@@ -52,7 +54,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
   };
 
   const handleRemoveExistingImage = async (imageUrl) => {
-    if (!confirm("Are you sure you want to remove this image?")) return;
+    if (!(await confirmDialog("Are you sure you want to remove this image?"))) return;
     
     try {
       // Find the image document in the subcollection
@@ -73,7 +75,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
       setExistingImages(prev => prev.filter(img => img.url !== imageUrl));
     } catch (err) {
       console.error("Error removing image:", err);
-      alert("Failed to remove image.");
+      notify("Failed to remove image.");
     }
   };
 
@@ -83,7 +85,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
 
     try {
       if (!user) {
-        alert("You must be logged in to edit a review.");
+        notify("You must be logged in to edit a review.");
         return;
       }
 
@@ -101,7 +103,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
         const uniqueName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
         const storage = await getStorage();
         const storageRef = ref(storage, `review-images/${uniqueName}-${file.name}`);
-        await uploadBytes(storageRef, file);
+        await uploadBytes(storageRef, await shrinkImage(file));
         const url = await getDownloadURL(storageRef);
 
         return addDoc(collection(db, `reviews/${review.id}/images`), {
@@ -125,7 +127,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
       onSave?.();
     } catch (err) {
       console.error("Error updating review:", err);
-      alert("Failed to update review. Please try again.");
+      notify("Failed to update review. Please try again.");
     } finally {
       setLoading(false);
     }
