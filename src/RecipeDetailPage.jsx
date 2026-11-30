@@ -270,7 +270,7 @@ export default function RecipeDetailPage() {
           <UniversalWhatsappShareButton url={shareUrl} />
           <button
             onClick={() => {
-              navigator.clipboard.writeText(`https://rater-joes.vercel.app/recipes/${id}`);
+              navigator.clipboard.writeText(`${window.location.origin}/recipes/${id}`);
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             }}
