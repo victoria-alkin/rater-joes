@@ -91,12 +91,48 @@ export default function App() {
       <Navbar />
 
       <main className="flex-grow">
-        {/* ───── Hero ───── */}
-        <section className="relative overflow-hidden">
+        {/* ───── Hero (desktop: original centered-box design) ───── */}
+        <section
+          className="hidden lg:block relative bg-cover bg-center bg-no-repeat h-[28rem]"
+          style={{ backgroundImage: `url(${groceriesImage})` }}
+        >
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="bg-rose-800/80 w-[60%] text-white text-center p-6 rounded shadow-lg">
+              <h2 className="text-4xl font-bold mb-4">Explore Trader Joe's Reviews</h2>
+              <p className="text-lg mb-4">
+                Find the top-rated products and share your own feedback with the community.
+              </p>
+              {user ? (
+                <button
+                  onClick={() => {
+                    const searchSection = document.getElementById("search-section");
+                    if (searchSection) searchSection.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  className="inline-block px-6 py-3 bg-rose-900 rounded text-white hover:bg-red-700"
+                >
+                  Browse
+                </button>
+              ) : (
+                <Link
+                  to="/login"
+                  className="inline-block px-6 py-3 bg-rose-900 rounded text-white hover:bg-red-700"
+                >
+                  Log In
+                </Link>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* ───── Hero (phones & tablets) ───── */}
+        <section className="lg:hidden relative overflow-hidden">
+          {/* The artwork has two rows of produce. On phones, scale it up so only
+              the top row (top ~40% of the image) fills the hero. */}
           <img
             src={groceriesImage}
             alt=""
-            className="absolute inset-0 w-full h-full object-cover"
+            className="absolute top-0 left-1/2 -translate-x-1/2 h-[250%] w-auto max-w-none
+              sm:inset-0 sm:left-0 sm:translate-x-0 sm:w-full sm:h-full sm:max-w-full sm:object-cover"
             fetchpriority="high"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/60 to-brand-900/30" />
@@ -116,8 +152,8 @@ export default function App() {
         </section>
 
         {/* ───── Search (overlaps hero) ───── */}
-        <div id="search-section" className="container-page -mt-6 relative z-10">
-          <div className="relative max-w-2xl">
+        <div id="search-section" className="container-page -mt-6 lg:mt-6 relative z-10">
+          <div className="relative max-w-2xl lg:mx-auto">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-faint pointer-events-none" />
             <input
               type="search"
