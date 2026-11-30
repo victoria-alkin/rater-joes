@@ -95,7 +95,7 @@ export default function PendingRecipes() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-orange-50 text-gray-900">
+    <div className="page">
       <Navbar />
       <main className="flex-grow max-w-4xl mx-auto px-4 py-10">
         <h1 className="text-3xl font-bold mb-6">Pending Recipes</h1>
@@ -131,7 +131,7 @@ export default function PendingRecipes() {
                 <div className="flex gap-3 pt-2">
                   <button
                     onClick={() => approveRecipe(recipe.id)}
-                    className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+                    className="btn-primary"
                   >
                     ✅ Approve
                   </button>

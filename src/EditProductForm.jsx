@@ -133,7 +133,7 @@ function EditProductForm({ product, onCancel, onSave }) {
           <input
             type="text"
             value={name}
-            className="w-full p-2 border rounded"
+            className="field"
             onChange={(e) => setName(e.target.value)}
             required
           />
@@ -141,7 +141,7 @@ function EditProductForm({ product, onCancel, onSave }) {
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full p-2 border rounded"
+            className="field"
           >
             {categories.map((cat) => (
               <option key={cat} value={cat}>
@@ -228,7 +228,7 @@ function EditProductForm({ product, onCancel, onSave }) {
                   type="file"
                   accept="image/*"
                   onChange={(e) => handleNewImageChange(index, e.target.files[0])}
-                  className="w-full p-2 border rounded"
+                  className="field"
                 />
                 {file && (
                   <div className="relative inline-block mt-2 mr-2">
@@ -289,7 +289,7 @@ function EditProductForm({ product, onCancel, onSave }) {
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full p-2 border rounded"
+            className="field"
             required
           />
 
@@ -314,7 +314,7 @@ function EditProductForm({ product, onCancel, onSave }) {
                 id="season"
                 value={season}
                 onChange={(e) => setSeason(e.target.value)}
-                className="flex-grow p-2 border rounded"
+                className="field flex-grow w-auto"
               >
                 <option>Winter</option>
                 <option>Spring</option>
@@ -346,7 +346,7 @@ function EditProductForm({ product, onCancel, onSave }) {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
+              className="btn-primary"
             >
               Submit for Review
             </button>
@@ -420,7 +420,7 @@ function EditProductForm({ product, onCancel, onSave }) {
               </button>
               <button
                 type="button"
-                className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
+                className="btn-primary btn-sm "
                 onClick={async () => {
                   if (cropperInstance) {
                     const canvas = cropperInstance.getCroppedCanvas();

@@ -124,34 +124,34 @@ export default function AuthForm() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="page">
       <Navbar />
 
       <main className="flex-grow">
-        <div className="bg-white p-4 shadow rounded max-w-sm mx-auto mt-6">
+        <div className="card p-5 sm:p-7 max-w-sm mx-4 sm:mx-auto mt-8 sm:mt-14">
           {user && user.emailVerified ? (
             <div className="text-center">
               <p className="mb-4">Welcome, {user.email}</p>
               <button
                 onClick={logout}
-                className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+                className="btn-secondary text-brand-700"
               >
                 Log Out
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              <h2 className="text-xl font-bold text-center">
+              <h2 className="font-display text-2xl font-semibold text-center">
                 {mode === "login" ? "Log In" : mode === "signup" ? "Sign Up" : "Reset Password"}
               </h2>
 
-              {error && <p className="text-red-600 text-sm">{error}</p>}
-              {success && <p className="text-green-600 text-sm">{success}</p>}
+              {error && <p className="rounded-xl bg-red-50 border border-red-100 px-3 py-2 text-red-700 text-sm">{error}</p>}
+              {success && <p className="rounded-xl bg-green-50 border border-green-100 px-3 py-2 text-green-800 text-sm">{success}</p>}
 
               <input
                 type="email"
                 placeholder="Email"
-                className="w-full p-2 border rounded"
+                className="field"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -162,7 +162,7 @@ export default function AuthForm() {
                   <input
                     type={showPassword ? "text" : "password"}
                     placeholder="Password"
-                    className="w-full p-2 pr-10 border rounded"
+                    className="field pr-10"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
@@ -170,7 +170,7 @@ export default function AuthForm() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-ink-faint hover:text-ink" aria-label={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
                   </button>
@@ -181,14 +181,14 @@ export default function AuthForm() {
                 <input
                   type="text"
                   placeholder="Nickname / Username"
-                  className="w-full p-2 border rounded"
+                  className="field"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   required
                 />
               )}
 
-              <button className="w-full px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+              <button className="btn-primary w-full h-11">
                 {mode === "login" ? "Log In" : mode === "signup" ? "Create Account" : "Send Reset Email"}
               </button>
 
@@ -196,7 +196,7 @@ export default function AuthForm() {
                 <p className="text-sm text-center">
                   <button
                     type="button"
-                    className="text-blue-600 underline"
+                    className="font-semibold text-brand-800 hover:underline"
                     onClick={() => handleModeChange("reset")}
                   >
                     Forgot Password?
@@ -210,7 +210,7 @@ export default function AuthForm() {
                     New here?{" "}
                     <button
                       type="button"
-                      className="text-blue-600 underline"
+                      className="font-semibold text-brand-800 hover:underline"
                       onClick={() => handleModeChange("signup")}
                     >
                       Sign Up
@@ -221,7 +221,7 @@ export default function AuthForm() {
                     Already have an account?{" "}
                     <button
                       type="button"
-                      className="text-blue-600 underline"
+                      className="font-semibold text-brand-800 hover:underline"
                       onClick={() => handleModeChange("login")}
                     >
                       Log In
@@ -232,7 +232,7 @@ export default function AuthForm() {
                     Remember your password?{" "}
                     <button
                       type="button"
-                      className="text-blue-600 underline"
+                      className="font-semibold text-brand-800 hover:underline"
                       onClick={() => handleModeChange("login")}
                     >
                       Log In
@@ -245,7 +245,7 @@ export default function AuthForm() {
                 <p className="text-sm text-center mt-2">
                   <button
                     type="button"
-                    className="text-blue-600 underline"
+                    className="font-semibold text-brand-800 hover:underline"
                     onClick={() => handleModeChange("reset")}
                   >
                     Forgot Password?

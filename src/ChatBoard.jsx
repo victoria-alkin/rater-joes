@@ -470,7 +470,7 @@ export default function ChatBoard() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen overflow-x-hidden bg-orange-50">
+    <div className="page overflow-x-hidden">
       <Navbar />
       <main className="flex-grow max-w-3xl mx-auto px-4 py-10">
         <img
@@ -481,7 +481,7 @@ export default function ChatBoard() {
 
         {user ? (
           <form onSubmit={handleNewPost} className="mb-6 space-y-2">
-            <div className="w-full p-2 border rounded bg-white mb-2">
+            <div className="field mb-2">
               {/* Product Tagging Autocomplete */}
               {products.length > 0 && (
                 <div className="mb-2">
@@ -491,7 +491,7 @@ export default function ChatBoard() {
                     value={productSearch}
                     onChange={e => setProductSearch(e.target.value)}
                     placeholder="Search products..."
-                    className="w-full p-2 border rounded text-sm"
+                    className="field text-sm"
                   />
                   {productSearch && (
                     <div className="max-h-40 overflow-y-auto border rounded bg-white shadow z-10 relative">
@@ -544,7 +544,7 @@ export default function ChatBoard() {
                 value={newPostText}
                 onChange={(e) => setNewPostText(e.target.value)}
                 placeholder="Write a new post..."
-                className="w-full min-h-[60px] p-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="field min-h-[60px]"
                 spellCheck
               />
             </div>
@@ -563,7 +563,7 @@ export default function ChatBoard() {
                     type="file"
                     accept="image/*"
                     onChange={(e) => handlePostImageChange(index, e.target.files[0])}
-                    className="w-full max-w-xs p-2 border rounded text-sm"
+                    className="field max-w-xs"
                   />
                   {file && (
                     <div className="relative inline-block mt-2">
@@ -586,7 +586,7 @@ export default function ChatBoard() {
             })}
             <button
               type="submit"
-              className="px-4 py-2 bg-rose-800/80 text-white rounded hover:bg-blue-700"
+              className="btn-primary"
             >
               Post
             </button>
@@ -717,7 +717,7 @@ export default function ChatBoard() {
                         value={commentProductSearch[post.id] || ""}
                         onChange={e => setCommentProductSearch(prev => ({ ...prev, [post.id]: e.target.value }))}
                         placeholder="Tag products in comment..."
-                        className="w-full p-2 border rounded text-sm"
+                        className="field text-sm"
                       />
                       {commentProductSearch[post.id] && (
                         <div className="max-h-40 overflow-y-auto border rounded bg-white shadow z-10 relative">
@@ -774,11 +774,11 @@ export default function ChatBoard() {
                         [post.id]: e.target.value,
                       }))
                     }
-                    className="w-full p-2 border rounded"
+                    className="field"
                   />
                   <button
                     onClick={() => handleNewComment(post.id)}
-                    className="mt-1 px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700"
+                    className="btn-primary btn-sm mt-1 "
                   >
                     Comment
                   </button>

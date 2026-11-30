@@ -4,9 +4,108 @@
 @tailwind components;
 @tailwind utilities;
 
-html {
+@layer base {
+  html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
+  body {
+    @apply bg-cream text-ink font-sans antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  h1, h2, h3 {
+    @apply tracking-tight;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-500/60 ring-offset-2 ring-offset-cream;
+  }
+  /* iOS zooms into inputs with font-size < 16px; keep them at 16px on phones */
+  @media (max-width: 639px) {
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+@layer components {
+  .page {
+    @apply flex flex-col min-h-screen bg-cream text-ink;
+  }
+  .container-page {
+    @apply w-full max-w-6xl mx-auto px-4 sm:px-6;
+  }
+  .page-title {
+    @apply font-display text-[1.75rem] leading-tight sm:text-4xl font-semibold text-ink;
+  }
+  .section-title {
+    @apply font-display text-xl sm:text-2xl font-semibold text-ink;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full px-4 h-10 text-sm font-semibold
+      transition active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none select-none whitespace-nowrap;
+  }
+  .btn-primary {
+    @apply btn bg-brand-800 text-white hover:bg-brand-900 shadow-sm;
+  }
+  .btn-secondary {
+    @apply btn bg-white text-ink border border-cream-200 hover:bg-cream-100 shadow-sm;
+  }
+  .btn-ghost {
+    @apply btn text-brand-800 hover:bg-brand-50;
+  }
+  .btn-sm {
+    @apply h-8 px-3 text-xs;
+  }
+
+  .input {
+    @apply w-full h-11 rounded-xl border border-cream-200 bg-white px-4 text-[15px] text-ink placeholder:text-ink-faint
+      shadow-sm transition focus:outline-none focus:border-brand-300 focus:ring-4 focus:ring-brand-100;
+  }
+
+  /* Height-agnostic form control (works for input, select, textarea, file) */
+  .field {
+    @apply w-full rounded-xl border border-cream-200 bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-ink-faint
+      shadow-sm transition focus:outline-none focus:border-brand-300 focus:ring-4 focus:ring-brand-100;
+  }
+
+  .card {
+    @apply bg-white rounded-2xl shadow-card border border-black/[0.04];
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-3 h-8 text-sm font-medium whitespace-nowrap transition
+      bg-white border border-cream-200 text-ink hover:border-brand-200 hover:text-brand-800 active:scale-[0.97];
+  }
+  .chip-active {
+    @apply bg-brand-800 border-brand-800 text-white hover:text-white;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  /* Space so fixed mobile tab bar never covers content */
+  .mobile-nav-spacer {
+    height: calc(4rem + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 1024px) {
+    .mobile-nav-spacer {
+      display: none;
+    }
+  }
+}
 
 /* Smooth image loading transitions */
 .lazy-image-container {
@@ -28,7 +127,7 @@ html {
   position: absolute;
   top: 0;
   left: 0;
-  background: #f3f4f6;
+  background: #f6efe6;
   z-index: 0;
 }
 
@@ -75,3 +174,32 @@ div[style*="background: white"][style*="border-radius: 50%"] {
   overflow: hidden;
 }
   
+/* ── Product gallery (Swiper) ── */
+.product-gallery {
+  --swiper-theme-color: #8c1135;
+  --swiper-pagination-bullet-inactive-color: #ffffff;
+  --swiper-pagination-bullet-inactive-opacity: 0.7;
+  --swiper-navigation-size: 18px;
+}
+.product-gallery .swiper-slide {
+  height: 100%;
+}
+.product-gallery .swiper-slide > .lazy-image-container {
+  height: 100%;
+}
+.product-gallery .swiper-button-prev,
+.product-gallery .swiper-button-next {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  color: #1f1a17;
+}
+@media (max-width: 639px) {
+  /* Swipe on phones — no arrow buttons */
+  .product-gallery .swiper-button-prev,
+  .product-gallery .swiper-button-next {
+    display: none;
+  }
+}

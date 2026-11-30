@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "./firebase";
+import { Search, Plus, X } from "lucide-react";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import LazyImage from "./LazyImage";
@@ -60,119 +61,122 @@ export default function RecipesPage() {
   const productName = products.find((p) => p.id === productFilter)?.name;
 
   return (
-    <div className="min-h-screen flex flex-col bg-orange-50 text-gray-900">
+    <div className="page">
       <Navbar />
-      <main className="flex-grow max-w-5xl mx-auto px-4 py-4">
-        <img
-          src={recipesHeader}
-          className="w-full max-h-40 object-cover rounded shadow mb-2"
-          alt="Recipes header"
-          loading="eager"
-          fetchpriority="high"
-          decoding="async"
-        />
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 gap-4">
-          <div className="flex-1 sm:max-w-xl">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by recipe name or product..."
-              className="w-full p-2 border border-gray-300 rounded shadow-sm"
-            />
-          </div>
-          <Link
-            to="/submit-recipe"
-            className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 whitespace-nowrap"
-          >
-            + Submit Recipe
-          </Link>
-        </div>
+      <main className="flex-grow">
+        <section className="relative h-36 sm:h-52 overflow-hidden bg-brand-800">
+          <img
+            src={recipesHeader}
+            className="absolute inset-0 w-full h-full object-cover"
+            alt=""
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+          />
+          {/* The banner artwork already says "Recipes" */}
+          <h1 className="sr-only">Recipes</h1>
+        </section>
 
-        {/* Filter Heading and Clear Button */}
-        {productFilter && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-            <h2 className="text-xl font-semibold">
-              Recipes with{" "}
-              <span className="text-rose-700">
-                {productName || "this product"}
-              </span>
-            </h2>
-            <Link
-              to="/recipes"
-              className="text-sm px-3 py-1 bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
-            >
-              Clear Filter
+        <div className="container-page max-w-5xl py-4 sm:py-6">
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-faint pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search recipes or products…"
+                className="input pl-11"
+              />
+            </div>
+            <Link to="/submit-recipe" className="btn-primary h-11 w-11 px-0 sm:w-auto sm:px-4" aria-label="Submit a recipe">
+              <Plus className="w-5 h-5" />
+              <span className="hidden sm:inline">Submit recipe</span>
             </Link>
           </div>
-        )}
 
-        {filteredRecipes.length === 0 ? (
-          <p>No recipes match your search.</p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredRecipes.map((recipe, recipeIdx) => (
-              <Link
-                to={`/recipes/${recipe.id}`}
-                key={recipe.id}
-                className="bg-white rounded shadow p-4 block hover:shadow-lg transition"
-              >
-                {recipe.images?.length > 0 && (
-                  <div className="flex gap-2 overflow-x-auto mb-3">
-                    {recipe.images.map((url, index) => {
-                      const thumb = recipe.thumbnailUrls?.[index] || null;
-                      return (
-                        <LazyImage
-                          key={index}
-                          src={thumb || url}
-                          alt={`${recipe.title} ${index + 1}`}
-                          className="w-40 h-32 object-cover rounded cursor-pointer hover:opacity-90"
-                          placeholder="🍳"
-                          priority={recipeIdx < 3 && index === 0}
-                        />
-                      );
-                    })}
-                  </div>
-                )}
-                <h2 className="text-xl font-bold mb-1">{recipe.title}</h2>
-                {recipe.description && (
-                  <p className="text-sm text-gray-700 mb-2">
-                    {recipe.description}
-                  </p>
-                )}
-                {recipe.productIds?.length > 0 && (
-                  <div className="text-sm text-gray-600 mt-2">
-                    <span className="font-medium">Tagged Products:</span>
-                    <ul className="list-disc list-inside">
-                      {recipe.productIds.map((id) => {
-                        const product = products.find((p) => p.id === id);
-                        return (
-                          <li key={id}>
-                            <Link
-                              to={`/products/${id}`}
-                              state={{ fromRecipe: `/recipes/${recipe.id}` }}
-                              onClick={(e) => e.stopPropagation()}
-                              className="text-blue-600 hover:underline"
-                            >
-                              {product?.name || "View Product"}
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                )}
+          {productFilter && (
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-brand-50 border border-brand-100 px-4 py-2.5">
+              <span className="text-sm min-w-0">
+                Recipes with <span className="font-semibold text-brand-800">{productName || "this product"}</span>
+              </span>
+              <Link to="/recipes" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-800 shrink-0">
+                <X className="w-4 h-4" /> Clear
               </Link>
-            ))}
-          </div>
-        )}
-      <img
-        src={recipesFooter}
-        className="w-full max-h-40 object-cover rounded shadow mb-2 mt-6"
-        alt="Recipes footer"
-        loading="lazy"
-        decoding="async"
-      />
+            </div>
+          )}
+
+          {filteredRecipes.length === 0 ? (
+            <div className="card p-8 text-center mt-5">
+              <div className="text-4xl mb-2">🍳</div>
+              <p className="text-ink-muted">No recipes match your search.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 mt-5">
+              {filteredRecipes.map((recipe, recipeIdx) => {
+                const cover = recipe.thumbnailUrls?.[0] || recipe.images?.[0];
+                return (
+                  <article
+                    key={recipe.id}
+                    className="relative card overflow-hidden flex flex-col transition active:scale-[0.99] sm:hover:shadow-lift"
+                  >
+                    {/* Whole-card link sits underneath the product chips */}
+                    <Link to={`/recipes/${recipe.id}`} className="absolute inset-0 z-20" aria-label={recipe.title} />
+                    {cover ? (
+                      <div className="relative aspect-[16/10] bg-cream-100">
+                        <LazyImage
+                          src={cover}
+                          alt={recipe.title}
+                          className="w-full h-full object-cover"
+                          placeholder="🍳"
+                          priority={recipeIdx < 2}
+                        />
+                        {recipe.images?.length > 1 && (
+                          <span className="absolute bottom-2 right-2 z-10 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-black/55 text-white">
+                            +{recipe.images.length - 1} photo{recipe.images.length > 2 ? "s" : ""}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="aspect-[16/10] bg-amber-50 flex items-center justify-center text-4xl">🍽️</div>
+                    )}
+                    <div className="p-4 flex-1 flex flex-col pointer-events-none">
+                      <h2 className="font-semibold text-lg leading-snug">{recipe.title}</h2>
+                      {recipe.description && (
+                        <p className="text-sm text-ink-muted mt-1 line-clamp-2">{recipe.description}</p>
+                      )}
+                      {recipe.productIds?.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-3">
+                          {recipe.productIds.map((id) => {
+                            const product = products.find((p) => p.id === id);
+                            return (
+                              <Link
+                                key={id}
+                                to={`/products/${id}`}
+                                state={{ fromRecipe: `/recipes/${recipe.id}` }}
+                                className="relative z-30 pointer-events-auto text-xs font-medium px-2.5 py-1 rounded-full bg-cream-100 text-ink hover:bg-brand-50 hover:text-brand-800 transition"
+                              >
+                                {product?.name || "View product"}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          <img
+            src={recipesFooter}
+            className="w-full aspect-[3/1] sm:aspect-[5/1] object-cover rounded-2xl mt-10"
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
       </main>
       <Footer />
     </div>

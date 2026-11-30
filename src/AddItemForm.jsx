@@ -227,7 +227,7 @@ const moveImage = (fromIndex, toIndex) => {
   const imageUrls = imageInputs.filter(Boolean).map((file) => URL.createObjectURL(file));
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="page">
       <Navbar />
 
       <main className="flex-grow">
@@ -261,13 +261,13 @@ const moveImage = (fromIndex, toIndex) => {
               </Link>
               <Link
                 to="/login"
-                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                className="btn-primary"
               >
                 🔐 Log In
               </Link>
               <Link
                 to="/login"
-                className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+                className="btn-primary"
               >
                 📝 Sign Up
               </Link>
@@ -291,7 +291,7 @@ const moveImage = (fromIndex, toIndex) => {
                 setCheckingDuplicates(false);
                 setIsNew(false);
               }}
-              className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+              className="btn-primary"
             >
               + Add Another Item
             </button>
@@ -329,7 +329,7 @@ const moveImage = (fromIndex, toIndex) => {
                         </button>
                         <button
                           type="button"
-                          className="px-3 py-1 bg-blue-600 text-white hover:bg-blue-700 rounded"
+                          className="btn-primary btn-sm "
                           onClick={() => setSuggestedMatch(null)}
                         >
                           No, continue adding
@@ -343,7 +343,7 @@ const moveImage = (fromIndex, toIndex) => {
               <input
                 type="text"
                 placeholder="Product Name"
-                className="w-full p-2 border rounded mt-4"
+                className="field mt-4"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -352,7 +352,7 @@ const moveImage = (fromIndex, toIndex) => {
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full p-2 border rounded mt-2"
+                className="field mt-2"
               >
                 {categories.map((cat) => (
                   <option key={cat}>{cat}</option>
@@ -379,7 +379,7 @@ const moveImage = (fromIndex, toIndex) => {
                       onChange={(e) =>
                         handleImageChange(index, e.target.files[0])
                       }
-                      className="w-full p-2 border rounded"
+                      className="field"
                     />
                     {file && (
                       <div className="relative inline-block mt-2 mr-2">
@@ -440,7 +440,7 @@ const moveImage = (fromIndex, toIndex) => {
 
               <textarea
                 placeholder="Description"
-                className="w-full p-2 border rounded mt-2"
+                className="field mt-2"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 required
@@ -467,7 +467,7 @@ const moveImage = (fromIndex, toIndex) => {
                     id="season"
                     value={season}
                     onChange={(e) => setSeason(e.target.value)}
-                    className="flex-grow p-2 border rounded"
+                    className="field flex-grow w-auto"
                   >
                     <option>Winter</option>
                     <option>Spring</option>
@@ -491,7 +491,7 @@ const moveImage = (fromIndex, toIndex) => {
 
               <button
                 type="submit"
-                className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50 mt-4"
+                className="btn-primary disabled:opacity-50 mt-4"
                 disabled={loading}
               >
                 {loading ? "Submitting..." : "Submit Product"}
@@ -561,7 +561,7 @@ const moveImage = (fromIndex, toIndex) => {
               </button>
               <button
                 type="button"
-                className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
+                className="btn-primary btn-sm "
                 onClick={async () => {
                   if (cropperInstance) {
                     const canvas = cropperInstance.getCroppedCanvas();

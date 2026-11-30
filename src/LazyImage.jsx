@@ -74,14 +74,14 @@ export default function LazyImage({
     <div ref={containerRef} className={`lazy-image-container ${className}`} style={{minHeight:0}}>
       {/* Loading placeholder - stays until we have content */}
       {showPlaceholder && (
-        <div className="absolute inset-0 w-full h-full bg-gray-100 flex items-center justify-center animate-pulse z-10">
+        <div className="absolute inset-0 w-full h-full bg-cream-100 flex items-center justify-center animate-pulse z-10">
           <div className="text-4xl opacity-50">{placeholder}</div>
         </div>
       )}
 
       {/* Error placeholder */}
       {hasError && (
-        <div className="absolute inset-0 w-full h-full bg-gray-100 flex items-center justify-center z-20">
+        <div className="absolute inset-0 w-full h-full bg-cream-100 flex items-center justify-center z-20">
           <div className="text-center">
             <div className="text-4xl mb-2">📷</div>
             <div className="text-sm text-gray-500">Image unavailable</div>

@@ -36,6 +36,20 @@ import React from "react";
 import { Helmet } from "react-helmet-async";
 import { saveProduct, unsaveProduct, getSavedProductIds } from './utils/savedListUtils';
 import EditReviewForm from "./EditReviewForm";
+import StarRating from "./StarRating";
+import { seasonStyles } from "./ProductCard";
+import {
+  ChevronLeft,
+  Heart,
+  Share2,
+  Pencil,
+  Trash2,
+  BookOpen,
+  Plus,
+  Link2,
+  Check,
+  Clock,
+} from "lucide-react";
 
 function UniversalWhatsappShareButton({ url }) {
   const handleClick = (e) => {
@@ -49,8 +63,8 @@ function UniversalWhatsappShareButton({ url }) {
     }, 1500);
   };
   return (
-    <button onClick={handleClick} className="focus:outline-none" title="Share on WhatsApp">
-      <WhatsappIcon size={32} round />
+    <button onClick={handleClick} className="active:scale-95 transition" title="Share on WhatsApp">
+      <WhatsappIcon size={36} round />
     </button>
   );
 }
@@ -84,6 +98,7 @@ export default function ProductPage() {
   const [isSaved, setIsSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingReviewId, setEditingReviewId] = useState(null);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const storage = getStorage();
 
@@ -252,7 +267,24 @@ export default function ProductPage() {
     }
   };
 
-  if (!product) return <div className="text-center mt-10">Loading...</div>;
+  if (!product) {
+    return (
+      <div className="page">
+        <Navbar />
+        <main className="flex-grow container-page py-6">
+          <div className="grid md:grid-cols-2 gap-6 md:gap-10">
+            <div className="aspect-square rounded-2xl bg-cream-100 animate-pulse" />
+            <div className="space-y-3">
+              <div className="h-8 w-3/4 rounded bg-cream-200 animate-pulse" />
+              <div className="h-4 w-1/3 rounded bg-cream-100 animate-pulse" />
+              <div className="h-4 w-full rounded bg-cream-100 animate-pulse mt-6" />
+              <div className="h-4 w-5/6 rounded bg-cream-100 animate-pulse" />
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   const average =
     reviews.length > 0
@@ -280,8 +312,37 @@ export default function ProductPage() {
     setReviewVersion((v) => v + 1);
   };
 
+  const handleShare = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: product.name, url: shareUrl });
+      } catch {
+        // user cancelled the share sheet
+      }
+    } else {
+      setShareOpen((o) => !o);
+    }
+  };
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(shareUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  const isNew = product.newUntil && new Date() < new Date(product.newUntil);
+  const season = product.seasonal && product.season ? seasonStyles[product.season] : null;
+  const gallery =
+    product.images && product.images.length > 0 ? product.images : product.image ? [product.image] : [];
+
+  const reviewerName = (r) => r.nickname || r.userEmail || "Anonymous";
+  const formatDate = (ts) => {
+    const d = ts?.toDate ? ts.toDate() : null;
+    return d ? d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
+  };
+
   return (
-    <div className="flex flex-col min-h-screen bg-white text-gray-900 font-sans">
+    <div className="page">
       <Helmet>
         <title>{product?.name || 'Product'}</title>
         <meta property="og:title" content={product?.name || ''} />
@@ -293,293 +354,315 @@ export default function ProductPage() {
       <Navbar />
 
       <main className="flex-grow">
-        <div className="max-w-4xl mx-auto px-6 py-8">
-          {/* Back to Category Button */}
+        <div className="container-page pt-3 sm:pt-6 pb-6 max-w-5xl">
+          {/* Back to Category */}
           {fromCategory && (
             <Link
               to={`/category/${slugifyCategory(fromCategory)}`}
-              className="inline-block mt-0 mb-3 px-4 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 border border-gray-300"
+              className="inline-flex items-center gap-1 h-8 pl-1.5 pr-3 mb-3 rounded-full bg-white border border-cream-200 text-sm font-medium text-ink-muted hover:text-ink"
             >
-              ← Back to {fromCategory}
+              <ChevronLeft className="w-4 h-4" /> {fromCategory}
             </Link>
           )}
-          {/* Product Info */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start mb-8">
-            <div>
-              <h1 className="text-4xl font-serif font-bold text-gray-800 mb-2 flex items-center gap-2">
-                {/* New badge */}
-                {product.newUntil && new Date() < new Date(product.newUntil) && (
-                  <div className="mb-2">
-                    <span className="inline-block text-xs font-semibold px-3 py-1 rounded-full shadow-sm bg-pink-100 text-pink-700">
-                      🆕 New
-                    </span>
-                  </div>
-                )}
-                {product.name}
-                <button
-                  onClick={handleToggleSave}
-                  disabled={saving}
-                  className={`ml-2 text-3xl focus:outline-none transition-opacity align-middle flex items-center ${saving ? 'opacity-50' : ''}`}
-                  title={isSaved ? 'Remove from My Lists' : 'Save to My Lists'}
-                  style={{ color: isSaved ? '#e0245e' : '#bbb' }}
-                >
-                  <span>{isSaved ? '♥' : '♡'}</span>
-                  <span className="ml-1 text-xs text-gray-500 leading-tight">
-                    {isSaved ? 'Remove from My Saved Products' : 'Add to My Saved Products'}
-                  </span>
-                </button>
-              </h1>
-              <p className="text-sm text-gray-500 uppercase tracking-wide mb-2">
-                {product.category}
-              </p>
-              {/* Social Share Buttons */}
-              <div className="flex items-center gap-2 mt-2 mb-4">
-                <FacebookShareButton url={shareUrl} quote={product.name}>
-                  <FacebookIcon size={32} round />
-                </FacebookShareButton>
-                <TwitterShareButton url={shareUrl} title={product.name}>
-                  <TwitterIcon size={32} round />
-                </TwitterShareButton>
-                <UniversalWhatsappShareButton url={shareUrl} />
-                <button
-                  onClick={() => {
-                    navigator.clipboard.writeText(shareUrl);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1500);
-                  }}
-                  className="focus:outline-none"
-                  title="Copy link"
-                >
-                  <span className="inline-block w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-gray-700 text-lg font-bold">🔗</span>
-                </button>
-                {copied && <span className="text-green-600 text-xs ml-1">Copied!</span>}
-              </div>
-              {average ? (
-                <div className="flex items-center text-yellow-500 mb-2">
-                  {"⭐".repeat(Math.round(average))}
-                  <span className="ml-2 text-sm text-gray-700">({average})</span>
-                </div>
-              ) : (
-                <p className="text-gray-400 mb-2">Not yet rated</p>
-              )}
-              {/* Seasonal badge */}
-              {product.seasonal && product.season && (() => {
-                const seasonStyles = {
-                  Winter: { emoji: "❄️", bg: "bg-blue-100", text: "text-blue-700" },
-                  Spring: { emoji: "🌱", bg: "bg-green-100", text: "text-green-700" },
-                  Summer: { emoji: "☀️", bg: "bg-yellow-100", text: "text-yellow-700" },
-                  Fall: { emoji: "🍂", bg: "bg-orange-100", text: "text-orange-700" },
-                };
-                const style = seasonStyles[product.season] || {};
-                return (
-                  <div className="mb-2">
-                    <span className={`inline-block text-xs font-semibold px-3 py-1 rounded-full shadow-sm ${style.bg} ${style.text}`}>
-                      {style.emoji} Limited time: {product.season}
-                    </span>
-                  </div>
-                );
-              })()}
-              <div className="mb-4 space-y-2">
-                <button
-                  onClick={() => {
-                    if (user) {
-                      navigate(`/edit-product/${id}`);
-                    } else {
-                      setShowLoginMessage(true);
-                    }
-                  }}
-                  className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
-                >
-                  ✏️ Edit Product
-                </button>
 
-                {isAdmin && (
-                  <button
-                    onClick={handleDeleteProduct}
-                    className="block text-sm bg-red-100 text-red-800 px-3 py-1 rounded hover:bg-red-200 transition"
-                  >
-                    🗑️ Delete Product
-                  </button>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-10 items-start">
+            {/* ───── Gallery ───── */}
+            <div className="-mx-4 sm:mx-0 md:sticky md:top-24">
+              <div className="relative sm:rounded-2xl overflow-hidden bg-cream-100 sm:shadow-card product-gallery">
+                {gallery.length > 0 ? (
+                  <>
+                    <Swiper
+                      modules={[Navigation, Pagination]}
+                      navigation={gallery.length > 1}
+                      pagination={gallery.length > 1 ? { clickable: true } : false}
+                      className="aspect-square"
+                    >
+                      {gallery.map((url, index) => (
+                        <SwiperSlide key={index}>
+                          <LazyImage
+                            src={url}
+                            alt={`${product.name} ${index + 1}`}
+                            className="w-full h-full object-cover cursor-zoom-in"
+                            placeholder="🛒"
+                            thumbnailSrc={product.thumbnailUrls?.[index] || null}
+                            priority={index === 0}
+                            onClick={() => {
+                              setLightboxIndex(index);
+                              setLightboxOpen(true);
+                            }}
+                          />
+                        </SwiperSlide>
+                      ))}
+                    </Swiper>
+                    <Lightbox
+                      open={lightboxOpen}
+                      close={() => setLightboxOpen(false)}
+                      index={lightboxIndex}
+                      slides={gallery.map((url) => ({ src: url }))}
+                      plugins={[Zoom]}
+                      zoom={{ maxZoomPixelRatio: 4 }}
+                    />
+                  </>
+                ) : (
+                  <div className="aspect-square flex items-center justify-center text-5xl text-ink-faint">📷</div>
                 )}
 
-                <div className="flex flex-col items-start gap-2">
-                  <Link
-                    to={`/recipes?product=${encodeURIComponent(id)}`}
-                    className="inline-flex items-center text-sm bg-yellow-100 text-yellow-800 px-3 py-1 rounded hover:bg-yellow-200 transition"
-                  >
-                    📖 See Recipes
-                  </Link>
-
-                  <Link
-                    to={`/submit-recipe?product=${encodeURIComponent(id)}`}
-                    className="inline-flex items-center text-sm bg-green-100 text-green-800 px-3 py-1 rounded hover:bg-green-200 transition"
-                  >
-                    ➕ Add New Recipe
-                  </Link>
-                </div>
+                {(isNew || season) && (
+                  <div className="absolute top-3 left-3 z-10 flex gap-1.5 pointer-events-none">
+                    {isNew && (
+                      <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-brand-800 text-white shadow">
+                        New
+                      </span>
+                    )}
+                    {season && (
+                      <span className={`px-2.5 py-1 text-xs font-semibold rounded-full shadow ${season.bg} ${season.text}`}>
+                        {season.emoji} Limited time: {product.season}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-lg shadow">
-              {product.images && product.images.length > 0 ? (
-                <>
-                  <Swiper
-                    modules={[Navigation, Pagination]}
-                    navigation
-                    pagination={{ clickable: true }}
-                    className="h-64"
+            {/* ───── Info ───── */}
+            <div>
+              {product.category && (
+                <Link
+                  to={`/category/${slugifyCategory(product.category)}`}
+                  className="text-xs font-semibold uppercase tracking-wider text-brand-700 hover:underline"
+                >
+                  {product.category}
+                </Link>
+              )}
+              <h1 className="font-display text-[1.75rem] sm:text-4xl font-semibold leading-tight mt-1">
+                {product.name}
+              </h1>
+
+              <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-sm">
+                {average ? (
+                  <>
+                    <StarRating value={Number(average)} size="w-[18px] h-[18px]" />
+                    <span className="font-semibold">{average}</span>
+                    <span className="text-ink-muted underline-offset-2 hover:underline">
+                      {reviews.length} review{reviews.length === 1 ? "" : "s"}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-ink-muted">No ratings yet. Be the first!</span>
+                )}
+              </a>
+
+              {/* Action buttons */}
+              <div className="flex gap-2 mt-4">
+                <button
+                  onClick={handleToggleSave}
+                  disabled={saving}
+                  className={`btn flex-1 sm:flex-none h-11 border ${
+                    isSaved
+                      ? "bg-brand-50 border-brand-200 text-brand-800"
+                      : "bg-white border-cream-200 text-ink hover:bg-cream-100"
+                  }`}
+                  aria-pressed={isSaved}
+                >
+                  <Heart className={`w-[18px] h-[18px] ${isSaved ? "fill-brand-600 text-brand-600" : ""}`} />
+                  {isSaved ? "Saved" : "Save"}
+                </button>
+                <button onClick={handleShare} className="btn-secondary flex-1 sm:flex-none h-11">
+                  <Share2 className="w-[18px] h-[18px]" /> Share
+                </button>
+                <button
+                  onClick={() => (user ? navigate(`/edit-product/${id}`) : setShowLoginMessage(true))}
+                  className="btn-secondary h-11 w-11 sm:w-auto px-0 sm:px-4"
+                  aria-label="Edit product"
+                >
+                  <Pencil className="w-[18px] h-[18px]" />
+                  <span className="hidden sm:inline">Edit</span>
+                </button>
+              </div>
+
+              {shareOpen && (
+                <div className="mt-3 flex items-center gap-2 animate-fade-in">
+                  <FacebookShareButton url={shareUrl} quote={product.name}>
+                    <FacebookIcon size={36} round />
+                  </FacebookShareButton>
+                  <TwitterShareButton url={shareUrl} title={product.name}>
+                    <TwitterIcon size={36} round />
+                  </TwitterShareButton>
+                  <UniversalWhatsappShareButton url={shareUrl} />
+                  <button
+                    onClick={handleCopy}
+                    className="w-9 h-9 rounded-full bg-white border border-cream-200 flex items-center justify-center"
+                    title="Copy link"
                   >
-                    {product.images.map((url, index) => (
-                      <SwiperSlide key={index}>
-                        <LazyImage
-                          src={url}
-                          alt={`${product.name} ${index + 1}`}
-                          className="w-full h-64 object-cover cursor-pointer"
-                          placeholder="🛒"
-                          thumbnailSrc={product.thumbnailUrls?.[index] || null}
-                          onClick={() => {
-                            setLightboxIndex(index);
-                            setLightboxOpen(true);
-                          }}
-                        />
-                      </SwiperSlide>
-                    ))}
-                  </Swiper>
-                  <Lightbox
-                    open={lightboxOpen}
-                    close={() => setLightboxOpen(false)}
-                    index={lightboxIndex}
-                    slides={product.images.map((url) => ({ src: url }))}
-                    plugins={[Zoom]}
-                    zoom={{ maxZoomPixelRatio: 4 }}
-                  />
-                </>
-              ) : (
-                <LazyImage
-                  src={product.image}
-                  alt={product.name}
-                  className="w-full h-64 object-cover"
-                  placeholder="🛒"
-                  thumbnailSrc={product.thumbnailUrls?.[0] || null}
-                />
+                    {copied ? <Check className="w-4 h-4 text-green-600" /> : <Link2 className="w-4 h-4" />}
+                  </button>
+                  {copied && <span className="text-green-700 text-xs">Copied!</span>}
+                </div>
+              )}
+
+              {showLoginMessage && (
+                <div className="mt-3 rounded-xl bg-brand-50 border border-brand-100 px-4 py-3 text-sm text-brand-900">
+                  Please <Link to="/login" className="font-semibold underline">log in</Link> to save or edit products.
+                </div>
+              )}
+
+              {product.description && (
+                <p className="mt-5 text-[15px] sm:text-base leading-relaxed text-ink/90 whitespace-pre-line">
+                  {product.description}
+                </p>
+              )}
+
+              {/* Recipes */}
+              <div className="mt-5 card p-4 flex items-center gap-3">
+                <span className="w-10 h-10 shrink-0 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center">
+                  <BookOpen className="w-5 h-5" />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-sm">Recipes with this product</div>
+                  <div className="flex gap-4 text-sm mt-0.5">
+                    <Link
+                      to={`/recipes?product=${encodeURIComponent(id)}`}
+                      className="text-brand-800 font-medium hover:underline"
+                    >
+                      See recipes
+                    </Link>
+                    <Link
+                      to={`/submit-recipe?product=${encodeURIComponent(id)}`}
+                      className="text-brand-800 font-medium hover:underline inline-flex items-center gap-0.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add one
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+              {isAdmin && (
+                <button
+                  onClick={handleDeleteProduct}
+                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-red-700 hover:underline"
+                >
+                  <Trash2 className="w-4 h-4" /> Delete product (admin)
+                </button>
               )}
             </div>
           </div>
 
-          {showLoginMessage ? (
-            <div className="text-red-600 text-sm mb-2">Please log in to save products to your lists.</div>
-          ) : (
-            <p className="text-lg text-gray-700 leading-relaxed mb-2">
-              {product.description}
-            </p>
-          )}
-
-          {user ? (
-            <ReviewForm onSubmit={handleReviewSubmit} productId={id} />
-          ) : (
-            <p className="text-sm text-red-500 mt-2">
-              Please{" "}
-              <Link
-                to="/login"
-                className="text-red-600 underline hover:text-blue-800"
-              >
-                log in
-              </Link>{" "}
-              to comment.
-            </p>
-          )}
-
-          {/* Reviews Section */}
-          <section className="bg-gray-50 p-6 rounded shadow-md mt-10">
-            <div className="flex flex-wrap justify-between items-center mb-4 gap-2">
-              <h2 className="text-2xl font-semibold">Reviews</h2>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-700">Sort by:</span>
+          {/* ───── Reviews ───── */}
+          <section id="reviews" className="mt-10 scroll-mt-20 max-w-3xl">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="section-title">
+                Reviews{" "}
+                {reviews.length > 0 && (
+                  <span className="text-ink-faint font-sans text-lg font-medium">{reviews.length}</span>
+                )}
+              </h2>
+              {reviews.length > 1 && (
                 <select
                   value={sortOption}
                   onChange={(e) => setSortOption(e.target.value)}
-                  className="text-sm border rounded px-2 py-1"
+                  className="h-9 rounded-full border border-cream-200 bg-white pl-3 pr-8 text-sm"
+                  aria-label="Sort reviews"
                 >
                   <option value="newest">Newest</option>
                   <option value="oldest">Oldest</option>
-                  <option value="high-to-low">Rating: High to Low</option>
-                  <option value="low-to-high">Rating: Low to High</option>
+                  <option value="high-to-low">Highest rated</option>
+                  <option value="low-to-high">Lowest rated</option>
                 </select>
-              </div>
+              )}
             </div>
 
-            {sortedReviews.length ? (
-              sortedReviews.map((r) => (
-                <div
-                  key={r.id}
-                  className="bg-white p-4 rounded border border-gray-200 shadow-sm mb-4"
-                >
-                  {editingReviewId === r.id ? (
-                    <EditReviewForm
-                      review={r}
-                      onCancel={() => setEditingReviewId(null)}
-                      onSave={() => handleReviewUpdate(r.id)}
-                    />
-                  ) : (
-                    <>
-                      <div className="font-bold text-yellow-500 text-lg mb-1">
-                        {r.rating} ⭐
-                      </div>
-                      <p className="text-gray-800">{r.text}</p>
-
-                      {r.images?.length > 0 && (
-                        <div className="flex gap-2 mt-3 overflow-x-auto">
-                          {r.images.map((img, imgIdx) => (
-                            <img
-                              key={imgIdx}
-                              src={img.url}
-                              alt={`Review Image ${imgIdx + 1}`}
-                              onClick={() => {
-                                setReviewLightboxImages(r.images.map((img) => img.url));
-                                setReviewLightboxIndex(imgIdx);
-                                setReviewLightboxOpen(true);
-                              }}
-                              className="w-24 h-24 object-cover rounded cursor-pointer border"
-                            />
-                          ))}
-                        </div>
-                      )}
-
-                      {user && user.email === r.userEmail && r._hasPendingImages && (
-                        <p className="text-xs text-yellow-600 italic mt-2">
-                          🕓 Images pending review
-                        </p>
-                      )}
-
-                      <p className="text-xs italic text-gray-500 mt-2">
-                        by {r.nickname || r.userEmail || "Anonymous"}
-                      </p>
-
-                      {(isAdmin || (user && (user.email === r.userEmail || user.uid === r.userId))) && (
-                        <div className="flex gap-2 mt-2">
-                          <button
-                            onClick={() => handleDeleteReview(r.id)}
-                            className="text-red-600 text-xs hover:underline"
-                          >
-                            🗑️ Delete Review
-                          </button>
-                          {user && (user.email === r.userEmail || user.uid === r.userId) && (
-                            <button
-                              onClick={() => setEditingReviewId(r.id)}
-                              className="text-blue-600 text-xs hover:underline"
-                            >
-                              ✏️ Edit Review
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              ))
+            {user ? (
+              <ReviewForm onSubmit={handleReviewSubmit} productId={id} />
             ) : (
-              <p className="text-sm text-gray-600">No reviews yet.</p>
+              <div className="card mt-4 p-4 flex items-center justify-between gap-3">
+                <span className="text-sm text-ink-muted">Tried it? Share what you think.</span>
+                <Link to="/login" className="btn-primary h-9">Log in to review</Link>
+              </div>
             )}
+
+            <div className="mt-4 space-y-3">
+              {sortedReviews.length ? (
+                sortedReviews.map((r) => {
+                  const isOwner = user && (user.email === r.userEmail || user.uid === r.userId);
+                  return (
+                    <article key={r.id} className="card p-4 sm:p-5">
+                      {editingReviewId === r.id ? (
+                        <EditReviewForm
+                          review={r}
+                          onCancel={() => setEditingReviewId(null)}
+                          onSave={() => handleReviewUpdate(r.id)}
+                        />
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-3">
+                            <span className="w-9 h-9 shrink-0 rounded-full bg-cream-100 text-ink-muted font-semibold flex items-center justify-center">
+                              {reviewerName(r).charAt(0).toUpperCase()}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-sm font-semibold truncate">{reviewerName(r)}</div>
+                              <div className="flex items-center gap-2">
+                                <StarRating value={r.rating} size="w-3.5 h-3.5" />
+                                {formatDate(r.createdAt) && (
+                                  <span className="text-xs text-ink-faint">{formatDate(r.createdAt)}</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <p className="mt-3 text-[15px] leading-relaxed text-ink/90 whitespace-pre-line">{r.text}</p>
+
+                          {r.images?.length > 0 && (
+                            <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar">
+                              {r.images.map((img, imgIdx) => (
+                                <img
+                                  key={imgIdx}
+                                  src={img.url}
+                                  alt={`Review photo ${imgIdx + 1}`}
+                                  loading="lazy"
+                                  onClick={() => {
+                                    setReviewLightboxImages(r.images.map((im) => im.url));
+                                    setReviewLightboxIndex(imgIdx);
+                                    setReviewLightboxOpen(true);
+                                  }}
+                                  className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 object-cover rounded-xl cursor-zoom-in border border-cream-200"
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          {isOwner && r._hasPendingImages && (
+                            <p className="mt-2 inline-flex items-center gap-1 text-xs text-amber-700">
+                              <Clock className="w-3.5 h-3.5" /> Photos pending review
+                            </p>
+                          )}
+
+                          {(isAdmin || isOwner) && (
+                            <div className="flex gap-4 mt-3 pt-3 border-t border-cream-100 text-xs font-medium">
+                              {isOwner && (
+                                <button
+                                  onClick={() => setEditingReviewId(r.id)}
+                                  className="inline-flex items-center gap-1 text-ink-muted hover:text-ink"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" /> Edit
+                                </button>
+                              )}
+                              <button
+                                onClick={() => handleDeleteReview(r.id)}
+                                className="inline-flex items-center gap-1 text-red-700 hover:underline"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" /> Delete
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </article>
+                  );
+                })
+              ) : (
+                <div className="text-center py-8 text-ink-muted text-sm">No reviews yet.</div>
+              )}
+            </div>
           </section>
 
           {reviewLightboxOpen && (

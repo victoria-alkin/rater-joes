@@ -1,22 +1,44 @@
 // src/Footer.jsx
 import { Link } from "react-router-dom";
-import logo from "./assets/logo.webp"; // Updated to use optimized WebP logo
+import logo from "./assets/logo.webp";
+
+const links = [
+  { to: "/categories", label: "Categories" },
+  { to: "/new-arrivals", label: "New Arrivals" },
+  { to: "/seasonal", label: "Seasonal" },
+  { to: "/trending", label: "Trending" },
+  { to: "/recipes", label: "Recipes" },
+  { to: "/chat", label: "Chat" },
+  { to: "/contact", label: "Contact" },
+];
 
 export default function Footer() {
   return (
-    <footer className="bg-gray-100 border-t mt-12 text-center py-6 text-sm text-gray-600">
-      <div className="max-w-5xl mx-auto px-4 flex flex-col items-center space-y-4 sm:flex-row sm:justify-between sm:space-y-0">
-        <div className="flex items-center gap-2">
-          <img src={logo} alt="Logo" className="w-8 h-8" />
-          <span className="font-semibold text-gray-700">Rater Joe's</span>
+    <>
+      <footer className="mt-16 border-t border-cream-200 bg-cream-100 text-sm text-ink-muted">
+        <div className="container-page py-8 flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="max-w-xs">
+            <Link to="/" className="flex items-center gap-2">
+              <img src={logo} alt="" className="w-8 h-8" />
+              <span className="font-display text-lg font-semibold text-ink">Rater Joe's</span>
+            </Link>
+            <p className="mt-2 text-[13px] leading-relaxed">
+              Community reviews of Trader Joe's products. Not affiliated with Trader Joe's.
+            </p>
+          </div>
+          <nav className="grid grid-cols-2 sm:grid-cols-3 gap-x-8 gap-y-2">
+            {links.map((l) => (
+              <Link key={l.to} to={l.to} className="hover:text-brand-800 transition">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
         </div>
-
-        <nav className="flex gap-4 text-gray-600 text-sm">
-          <Link to="/" className="hover:underline">Home</Link>
-          <Link to="/login" className="hover:underline">Log In</Link>
-          <Link to="/contact" className="hover:underline">Contact</Link>
-        </nav>
-      </div>
-    </footer>
+        <div className="container-page pb-6 text-xs text-ink-faint">
+          © {new Date().getFullYear()} Rater Joe's
+        </div>
+      </footer>
+      <div className="mobile-nav-spacer bg-cream-100" aria-hidden="true" />
+    </>
   );
 }

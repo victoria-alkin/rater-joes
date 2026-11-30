@@ -212,7 +212,7 @@ export default function EditRecipeForm() {
   if (!recipe) return <p className="p-4">Loading recipe...</p>;
 
   return (
-    <div className="flex flex-col min-h-screen bg-orange-50 text-gray-900">
+    <div className="page">
       <Navbar />
   
       <main className="flex-grow">
@@ -225,7 +225,7 @@ export default function EditRecipeForm() {
               placeholder="Recipe title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full p-2 border rounded"
+              className="field"
               required
             />
   
@@ -233,7 +233,7 @@ export default function EditRecipeForm() {
               placeholder="Short description (optional)"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full p-2 border rounded"
+              className="field"
               rows={2}
             />
   
@@ -241,7 +241,7 @@ export default function EditRecipeForm() {
               placeholder="Steps / ingredients"
               value={steps}
               onChange={(e) => setSteps(e.target.value)}
-              className="w-full p-2 border rounded"
+              className="field"
               rows={5}
               required
             />
@@ -255,7 +255,7 @@ export default function EditRecipeForm() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search products..."
-                className="w-full p-2 border rounded"
+                className="field"
               />
   
               {searchQuery && (
@@ -359,7 +359,7 @@ export default function EditRecipeForm() {
                       type="file"
                       accept="image/*"
                       onChange={(e) => handleImageChange(index, e.target.files[0])}
-                      className="w-full max-w-xs p-2 border rounded text-sm"
+                      className="field max-w-xs"
                     />
                     {file && (
                       <>
@@ -409,7 +409,7 @@ export default function EditRecipeForm() {
   
             <button
               type="submit"
-              className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+              className="btn-primary"
             >
               Save Changes
             </button>
@@ -450,7 +450,7 @@ export default function EditRecipeForm() {
             <div className="flex gap-2 mt-4">
               <button
                 type="button"
-                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                className="btn-primary"
                 onClick={handleCrop}
               >
                 Crop & Save
@@ -464,7 +464,7 @@ export default function EditRecipeForm() {
               </button>
               <button
                 type="button"
-                className="px-4 py-2 bg-blue-200 text-blue-800 rounded hover:bg-blue-300"
+                className="btn-secondary"
                 onClick={() => cropperInstance && cropperInstance.rotate(90)}
               >
                 Rotate 90°
@@ -505,7 +505,7 @@ export default function EditRecipeForm() {
             <div className="flex gap-2 mt-4">
               <button
                 type="button"
-                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                className="btn-primary"
                 onClick={async () => {
                   if (!existingCropperInstance || existingCropIndex == null) return;
                   existingCropperInstance.getCroppedCanvas().toBlob(async (blob) => {
@@ -548,7 +548,7 @@ export default function EditRecipeForm() {
               </button>
               <button
                 type="button"
-                className="px-4 py-2 bg-blue-200 text-blue-800 rounded hover:bg-blue-300"
+                className="btn-secondary"
                 onClick={() => existingCropperInstance && existingCropperInstance.rotate(90)}
               >
                 Rotate

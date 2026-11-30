@@ -14,13 +14,14 @@ function slugifyCategory(category) {
 
 export default function AllCategoriesPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-orange-50 text-gray-900">
+    <div className="page">
       <Navbar />
-      <main className="flex-grow max-w-6xl mx-auto px-4 py-10">
-        <h1 className="text-3xl font-bold mb-8 text-center">Browse All Categories</h1>
+      <main className="flex-grow container-page py-6 sm:py-10">
+        <h1 className="page-title">Browse categories</h1>
+        <p className="text-ink-muted mt-1 mb-5 sm:mb-8">Pick an aisle to see every product and its reviews.</p>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
-          {categories.map((category) => {
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+          {categories.map((category, idx) => {
             const assets = categoryAssets[category] || {};
             const image = assets.thumbnailImage || assets.headerImage;
 
@@ -28,30 +29,27 @@ export default function AllCategoriesPage() {
               <Link
                 key={category}
                 to={`/category/${slugifyCategory(category)}`}
-                className="group block bg-white rounded-lg shadow hover:shadow-md transition p-3 text-center"
+                className="group relative block aspect-[4/3] sm:aspect-[4/3] rounded-2xl overflow-hidden shadow-card bg-brand-800 active:scale-[0.98] transition sm:hover:shadow-lift"
               >
                 {image ? (
-                  <div className="w-full h-32 rounded mb-3 overflow-hidden">
-                    <img
-                      src={image}
-                      alt={category}
-                      className="w-full h-full object-cover"
-                      style={
-                        category === "Plants and Flowers"
-                          ? {
-                              transform: "scale(2.3)",
-                              transformOrigin: "60% 85%",
-                            }
-                          : undefined
-                      }
-                    />
-                  </div>
+                  <img
+                    src={image}
+                    alt=""
+                    loading={idx < 6 ? "eager" : "lazy"}
+                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 sm:group-hover:scale-105"
+                    style={
+                      category === "Plants and Flowers"
+                        ? { transform: "scale(2.3)", transformOrigin: "60% 85%" }
+                        : undefined
+                    }
+                  />
                 ) : (
-                  <div className="w-full h-32 bg-rose-100 rounded mb-3 flex items-center justify-center text-4xl">
-                    🛒
-                  </div>
+                  <div className="absolute inset-0 flex items-center justify-center text-4xl">🛒</div>
                 )}
-                <h2 className="text-lg font-semibold group-hover:text-rose-700 transition">{category}</h2>
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                <h2 className="absolute left-3 right-3 bottom-2.5 sm:left-4 sm:bottom-3.5 text-white font-semibold text-[15px] sm:text-lg leading-tight drop-shadow">
+                  {category}
+                </h2>
               </Link>
             );
           })}

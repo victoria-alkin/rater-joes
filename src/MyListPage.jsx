@@ -6,12 +6,14 @@ import { doc, getDoc } from 'firebase/firestore';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { Link } from 'react-router-dom';
+import { Heart, ChevronRight } from 'lucide-react';
 
 export default function MyListsPage() {
   const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [recipes, setRecipes] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState('products');
 
   useEffect(() => {
     if (!user) return;
@@ -44,94 +46,108 @@ export default function MyListsPage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex flex-col bg-orange-50 text-gray-900">
+      <div className="page">
         <Navbar />
-        <main className="flex-grow max-w-2xl mx-auto px-6 py-12">
-          <h1 className="text-3xl font-bold mb-4">My List</h1>
-          <p className="text-lg text-red-600">Please log in to view your saved products and recipes in My Lists.</p>
+        <main className="flex-grow container-page max-w-md py-16 text-center">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-brand-50 text-brand-800 flex items-center justify-center mb-4">
+            <Heart className="w-7 h-7" />
+          </div>
+          <h1 className="page-title mb-2">My saved items</h1>
+          <p className="text-ink-muted mb-6">Log in to see the products and recipes you've saved.</p>
+          <Link to="/login" className="btn-primary h-11 px-6">Log in</Link>
         </main>
         <Footer />
       </div>
     );
   }
 
+  const list = tab === "products" ? products : recipes;
+
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-orange-50 to-yellow-100 text-gray-900">
+    <div className="page">
       <Navbar />
-      <main className="flex-grow max-w-3xl mx-auto px-4 py-12">
-        <h1 className="text-4xl font-extrabold mb-10 text-center tracking-tight text-rose-800 drop-shadow">My Lists</h1>
+      <main className="flex-grow container-page max-w-3xl py-6 sm:py-10">
+        <h1 className="page-title mb-4">My saved items</h1>
+
+        <div className="inline-flex p-1 rounded-full bg-cream-100 border border-cream-200 mb-5" role="tablist">
+          {[
+            { id: "products", label: "Products", count: products.length },
+            { id: "recipes", label: "Recipes", count: recipes.length },
+          ].map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`h-9 px-4 rounded-full text-sm font-semibold transition ${
+                tab === t.id ? "bg-white shadow-sm text-ink" : "text-ink-muted"
+              }`}
+            >
+              {t.label}
+              {!loading && <span className="ml-1.5 text-ink-faint font-medium">{t.count}</span>}
+            </button>
+          ))}
+        </div>
+
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-16">
-            <span className="text-5xl animate-spin-slow mb-4">🛒</span>
-            <p className="text-lg text-rose-700 font-semibold">Loading your saved items...</p>
+          <ul className="space-y-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <li key={i} className="card p-3 flex items-center gap-3">
+                <div className="w-16 h-16 rounded-xl bg-cream-100 animate-pulse" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-2/3 rounded bg-cream-200 animate-pulse" />
+                  <div className="h-3 w-1/3 rounded bg-cream-100 animate-pulse" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : list.length === 0 ? (
+          <div className="card p-8 text-center">
+            <div className="text-4xl mb-2">{tab === "products" ? "🛍️" : "📖"}</div>
+            <p className="text-ink-muted mb-4">
+              {tab === "products"
+                ? "No saved products yet. Tap Save on any product to keep it here."
+                : "No saved recipes yet. Find something delicious to save!"}
+            </p>
+            <Link to={tab === "products" ? "/categories" : "/recipes"} className="btn-primary">
+              {tab === "products" ? "Browse products" : "Browse recipes"}
+            </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <section className="bg-white/80 rounded-2xl shadow-lg p-6 flex flex-col">
-              <h2 className="text-2xl font-bold mb-4 text-blue-800 flex items-center gap-2">
-                <span className="text-3xl">🛍️</span> My Saved Products
-              </h2>
-              {products.length === 0 ? (
-                <div className="flex flex-col items-center py-8">
-                  <span className="text-5xl mb-2">🗂️</span>
-                  <p className="text-gray-500 text-center">No saved products yet.<br/>Start adding your favorites!</p>
-                </div>
-              ) : (
-                <ul className="space-y-4">
-                  {products.map((product) => (
-                    <li key={product.id} className="flex items-center gap-4 bg-white rounded-xl shadow hover:shadow-xl transition-shadow p-3 group">
-                      <img
-                        src={product.images?.[0] || product.image || ''}
-                        alt={product.name}
-                        className="w-20 h-20 object-cover rounded-full border-4 border-blue-100 shadow group-hover:scale-105 transition-transform"
-                      />
-                      <div className="flex-1">
-                        <Link to={`/products/${product.id}`} className="text-lg font-bold text-blue-700 hover:underline">
-                          {product.name}
-                        </Link>
-                        <div className="text-xs text-gray-500 mt-1 bg-blue-50 inline-block px-2 py-0.5 rounded-full">
-                          {product.category}
-                        </div>
+          <ul className="space-y-3">
+            {list.map((item) => {
+              const isProduct = tab === "products";
+              const img = isProduct
+                ? item.thumbnailUrls?.[0] || item.images?.[0] || item.image
+                : item.thumbnailUrls?.[0] || item.images?.[0];
+              return (
+                <li key={item.id}>
+                  <Link
+                    to={isProduct ? `/products/${item.id}` : `/recipes/${item.id}`}
+                    className="card p-3 flex items-center gap-3 active:scale-[0.99] transition sm:hover:shadow-lift"
+                  >
+                    {img ? (
+                      <img src={img} alt="" loading="lazy" className="w-16 h-16 object-cover rounded-xl bg-cream-100 shrink-0" />
+                    ) : (
+                      <div className="w-16 h-16 rounded-xl bg-cream-100 flex items-center justify-center text-2xl shrink-0">
+                        {isProduct ? "🛒" : "🍽️"}
                       </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-            <section className="bg-white/80 rounded-2xl shadow-lg p-6 flex flex-col">
-              <h2 className="text-2xl font-bold mb-4 text-green-800 flex items-center gap-2">
-                <span className="text-3xl">🍽️</span> My Saved Recipes
-              </h2>
-              {recipes.length === 0 ? (
-                <div className="flex flex-col items-center py-8">
-                  <span className="text-5xl mb-2">📖</span>
-                  <p className="text-gray-500 text-center">No saved recipes yet.<br/>Find something delicious to save!</p>
-                </div>
-              ) : (
-                <ul className="space-y-4">
-                  {recipes.map((recipe) => (
-                    <li key={recipe.id} className="flex items-center gap-4 bg-white rounded-xl shadow hover:shadow-xl transition-shadow p-3 group">
-                      <img
-                        src={recipe.images?.[0] || ''}
-                        alt={recipe.title}
-                        className="w-20 h-20 object-cover rounded-full border-4 border-green-100 shadow group-hover:scale-105 transition-transform"
-                      />
-                      <div className="flex-1">
-                        <Link to={`/recipes/${recipe.id}`} className="text-lg font-bold text-green-700 hover:underline">
-                          {recipe.title}
-                        </Link>
-                        <div className="text-xs text-gray-500 mt-1 bg-green-50 inline-block px-2 py-0.5 rounded-full">
-                          {recipe.description?.slice(0, 60)}...</div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold leading-snug line-clamp-2">{isProduct ? item.name : item.title}</div>
+                      <div className="text-xs text-ink-faint mt-0.5 line-clamp-1">
+                        {isProduct ? item.category : item.description}
                       </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-ink-faint shrink-0" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </main>
       <Footer />
     </div>
   );
-} 
+}

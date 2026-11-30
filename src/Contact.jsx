@@ -37,7 +37,7 @@ export default function Contact() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-orange-50">
+    <div className="page">
       <Navbar />
 
       <main className="flex-grow max-w-2xl mx-auto px-6 py-12 text-gray-800">
@@ -46,14 +46,14 @@ export default function Contact() {
           Have a question, suggestion, or just want to say hi? We'd love to hear from you!
         </p>
 
-        <form onSubmit={sendEmail} className="bg-white border rounded shadow p-6 space-y-4">
+        <form onSubmit={sendEmail} className="card p-5 sm:p-6 space-y-4">
           <input
             type="text"
             name="from_name"
             placeholder="Your Name"
             value={formData.from_name}
             onChange={handleChange}
-            className="w-full p-2 border rounded"
+            className="field"
             required
           />
           <input
@@ -62,7 +62,7 @@ export default function Contact() {
             placeholder="Your Email"
             value={formData.from_email}
             onChange={handleChange}
-            className="w-full p-2 border rounded"
+            className="field"
             required
           />
           <textarea
@@ -71,11 +71,11 @@ export default function Contact() {
             placeholder="Your Message"
             value={formData.message}
             onChange={handleChange}
-            className="w-full p-2 border rounded"
+            className="field"
             required
           ></textarea>
 
-          <button className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+          <button className="btn-primary">
             Send Message
           </button>
 

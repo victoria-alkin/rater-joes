@@ -51,7 +51,7 @@ export default function EditProductPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col bg-orange-50 text-gray-900">
+      <div className="page">
         <Navbar />
         <main className="flex-grow flex items-center justify-center">
           <div className="text-center">
@@ -69,7 +69,7 @@ export default function EditProductPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-orange-50 text-gray-900">
+    <div className="page">
       <Navbar />
       <main className="flex-grow max-w-4xl mx-auto px-4 py-10">
         <div className="bg-white rounded-lg shadow-lg p-6">

@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 export default function NewActivityWindow() {
   const [posts, setPosts] = useState([]);
   const [recipes, setRecipes] = useState([]);
-  const [minimized, setMinimized] = useState(() => window.innerWidth < 640);
+  const [minimized, setMinimized] = useState(() => window.innerWidth < 1024);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -61,58 +61,65 @@ export default function NewActivityWindow() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 max-w-[90vw] sm:w-[360px] text-sm font-sans drop-shadow-lg">
+    <div className="fixed right-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-5 lg:right-5 z-30 w-auto lg:w-[340px] max-w-[calc(100vw-1.5rem)] text-sm">
       {minimized ? (
-        window.innerWidth < 640 ? (
-          // 🔹 On mobile: small floating button
+        <>
+          {/* Mobile / tablet: compact pill */}
           <button
             onClick={() => setMinimized(false)}
-            className="bg-rose-100 text-rose-800 border border-rose-800 px-5 py-2 text-sm font-semibold rounded-full shadow-sm hover:bg-rose-50 transition"
+            className="lg:hidden flex items-center gap-2 h-10 pl-3 pr-4 rounded-full bg-white text-brand-800 font-semibold shadow-lift border border-cream-200 active:scale-95 transition"
           >
-            New Activity
+            <span className="relative flex w-2.5 h-2.5">
+              <span className="absolute inline-flex w-full h-full rounded-full bg-brand-500 opacity-60 animate-ping" />
+              <span className="relative inline-flex w-2.5 h-2.5 rounded-full bg-brand-600" />
+            </span>
+            Activity
           </button>
-        ) : (
-          // 🔹 On desktop: minimized bar with "Expand"
+          {/* Desktop: minimized bar */}
           <button
-                onClick={() => setMinimized(false)}
-                className="w-full text-left bg-white border border-gray-300 rounded-lg overflow-hidden shadow-xl hover:bg-rose-50 transition"
-                >
-                <div className="flex justify-between items-center px-4 py-2 bg-rose-100 border-b border-rose-200">
-                    <h3 className="text-base font-semibold text-rose-800">📝 Live Activity</h3>
-                    <span className="text-xs text-rose-700 underline">Expand</span>
-                </div>
-         </button>
-        )
+            onClick={() => setMinimized(false)}
+            className="hidden lg:flex w-full items-center justify-between px-4 h-11 card shadow-lift hover:bg-cream-100 transition"
+          >
+            <span className="font-semibold text-ink">Live activity</span>
+            <span className="text-xs font-semibold text-brand-800">Expand</span>
+          </button>
+        </>
       ) : (
-        // 🔹 Fully expanded version
-        <div className="bg-white border border-gray-300 rounded-lg overflow-hidden shadow-xl">
-          <div className="flex justify-between items-center px-4 py-2 bg-rose-100 border-b border-rose-200">
-            <h3 className="text-base font-semibold text-rose-800">📝 Live Activity</h3>
+        <div className="card shadow-lift overflow-hidden w-[min(340px,calc(100vw-1.5rem))] animate-fade-in">
+          <div className="flex justify-between items-center px-4 h-11 border-b border-cream-200">
+            <h3 className="font-semibold text-ink">Live activity</h3>
             <button
               onClick={() => setMinimized(true)}
-              className="text-xs text-rose-700 hover:underline transition"
+              className="text-xs font-semibold text-brand-800 hover:underline"
             >
               Minimize
             </button>
           </div>
-  
-          <ul className="max-h-72 overflow-y-auto text-gray-800 text-sm divide-y divide-gray-200">
+          <ul className="max-h-72 overflow-y-auto divide-y divide-cream-100">
+            {combined.length === 0 && (
+              <li className="px-4 py-3 text-ink-muted">Nothing new yet.</li>
+            )}
             {combined.map((item) => (
-              <li
-                key={item.id}
-                onClick={() => handleClick(item)}
-                className="px-4 py-2 hover:bg-gray-50 transition cursor-pointer"
-              >
-                {item.type === "post" ? (
-                  <span>💬 New post: {item.text.slice(0, 60)}...</span>
-                ) : (
-                  <span>🍽️ New recipe: {item.title}</span>
-                )}
+              <li key={item.id}>
+                <button
+                  onClick={() => handleClick(item)}
+                  className="w-full text-left px-4 py-2.5 hover:bg-cream-100 active:bg-cream-100 transition flex gap-2.5"
+                >
+                  <span className="shrink-0">{item.type === "post" ? "💬" : "🍽️"}</span>
+                  <span className="min-w-0">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+                      {item.type === "post" ? "New post" : "New recipe"}
+                    </span>
+                    <span className="block text-ink line-clamp-2">
+                      {item.type === "post" ? item.text : item.title}
+                    </span>
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
         </div>
       )}
     </div>
-  );  
+  );
 }

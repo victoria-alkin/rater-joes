@@ -8,7 +8,7 @@ export default function ProductNotFound() {
   const fromRecipe = location.state?.fromRecipe;
 
   return (
-    <div className="min-h-screen flex flex-col bg-orange-50 text-gray-900">
+    <div className="page">
       <Navbar />
       <main className="flex-grow max-w-4xl mx-auto px-4 py-10 text-center">
         <div className="bg-white rounded-lg shadow-lg p-8 max-w-2xl mx-auto">
@@ -22,14 +22,14 @@ export default function ProductNotFound() {
             {fromRecipe && (
               <Link
                 to={fromRecipe}
-                className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                className="btn-primary h-12 px-6"
               >
                 ← Return to Recipe
               </Link>
             )}
             <Link
               to="/"
-              className="px-6 py-3 bg-rose-600 text-white rounded-lg hover:bg-rose-700 transition-colors"
+              className="btn-primary h-12 px-6"
             >
               Keep Browsing
             </Link>

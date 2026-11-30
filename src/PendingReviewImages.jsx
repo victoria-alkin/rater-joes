@@ -112,7 +112,7 @@ export default function PendingReviewImages() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="page">
       <Navbar />
 
       <main className="flex-grow max-w-4xl mx-auto px-4 py-10">

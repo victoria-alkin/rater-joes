@@ -1,31 +1,19 @@
-// Updated App.jsx with performance improvements
-// - Replaced onSnapshot with getDocs for products
-// - Removed global reviews listener
-// - Reviews now load per ProductCard (recommended)
-// - Nickname lookup removed from homepage
-// - Updated CategorySection to preview first 6 products and show a "View All" button
+// Homepage
+// - Products loaded once with getDocs (approved only)
+// - Reviews load per product page; ratings come from cached avgRating/reviewCount
+// - Mobile: swipeable rows per category; desktop: 6-item grid per category
 
-import { useState, useEffect, useRef } from "react";
-import {
-  collection,
-  addDoc,
-  serverTimestamp,
-  getDoc,
-  doc,
-  query,
-  where,
-  getDocs,
-} from "firebase/firestore";
+import { useState, useEffect, useRef, useMemo } from "react";
+import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
 import { Link } from "react-router-dom";
-import { ChevronDown, Plus, Grid } from "lucide-react";
+import { Search, X, ChevronRight, Sparkles, Leaf, Flame, LayoutGrid } from "lucide-react";
 import "./index.css";
 
 import { useAuth } from "./AuthContext";
 import categories from "./categories";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
-import Contact from "./Contact";
 import groceriesImage from "./assets/groceries.webp";
 import ProductCard from "./ProductCard";
 import NewActivityWindow from "./NewActivityWindow";
@@ -39,9 +27,16 @@ function slugifyCategory(category) {
     .replace(/(^-|-$)+/g, "");
 }
 
+const quickLinks = [
+  { to: "/new-arrivals", label: "New", sub: "Just added", icon: Sparkles, tint: "bg-brand-50 text-brand-800" },
+  { to: "/seasonal", label: "Seasonal", sub: "Limited time", icon: Leaf, tint: "bg-green-50 text-green-800" },
+  { to: "/trending", label: "Trending", sub: "Top this week", icon: Flame, tint: "bg-amber-50 text-amber-800" },
+];
+
 export default function App() {
   const { user } = useAuth();
   const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const debounceTimeout = useRef();
@@ -53,219 +48,170 @@ export default function App() {
       try {
         const q = query(collection(db, "products"), where("approved", "==", true));
         const snapshot = await getDocs(q);
-        const loaded = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-        setProducts(loaded);
+        setProducts(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
       } catch (err) {
         console.error("Error loading products:", err);
+      } finally {
+        setLoading(false);
       }
     };
     loadProducts();
   }, []);
 
   useEffect(() => {
-    // Debounce search input
     if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
-    debounceTimeout.current = setTimeout(() => {
-      setDebouncedQuery(searchQuery);
-    }, 300);
+    debounceTimeout.current = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 250);
     return () => clearTimeout(debounceTimeout.current);
   }, [searchQuery]);
 
-  const handleReviewSubmit = async (productId, review) => {
-    if (!user) return;
+  const searching = debouncedQuery.length > 0;
 
-    const { text, rating, includeName } = review;
-    let nickname = null;
-    let userEmail = null;
-
-    if (includeName) {
-      try {
-        const userDoc = await getDoc(doc(db, "users", user.uid));
-        if (userDoc.exists()) {
-          nickname = userDoc.data().nickname || null;
-        }
-        userEmail = user.email;
-      } catch (err) {
-        console.error("Error getting nickname:", err);
-      }
-    }
-
-    try {
-      await addDoc(collection(db, "reviews"), {
-        productId,
-        text,
-        rating,
-        nickname: includeName ? nickname : null,
-        userEmail: includeName ? userEmail : null,
-        createdAt: serverTimestamp(),
-        userId: user.uid,
-      });
-      if (window.gtag) {
-        window.gtag("event", "submit_review", {
-          category: "engagement",
-          label: productId,
-          value: rating,
-        });
-      }
-    } catch (err) {
-      console.error("Submit error:", err);
-      alert("Failed to submit review.");
-    }
-  };
-
-  const filtered = products.filter((p) => {
+  const searchResults = useMemo(() => {
+    if (!searching) return [];
     const q = debouncedQuery.toLowerCase();
-    return (
-      p.name.toLowerCase().includes(q) ||
-      p.description.toLowerCase().includes(q) ||
-      p.category.toLowerCase().includes(q)
+    return products.filter(
+      (p) =>
+        (p.name || "").toLowerCase().includes(q) ||
+        (p.description || "").toLowerCase().includes(q) ||
+        (p.category || "").toLowerCase().includes(q)
     );
-  });
+  }, [products, debouncedQuery, searching]);
 
-  const categorized = categories.reduce((acc, cat) => {
-    acc[cat] = filtered.filter((p) => p.category === cat);
-    return acc;
-  }, {});
+  const categorized = useMemo(() => {
+    const map = {};
+    for (const cat of categories) map[cat] = [];
+    for (const p of products) if (map[p.category]) map[p.category].push(p);
+    return map;
+  }, [products]);
 
-  const totalFiltered = Object.values(categorized).flat().length;
+  const visibleCategories = categories.filter((c) => categorized[c]?.length > 0);
 
   return (
-    <div className="flex flex-col min-h-screen bg-orange-50 text-gray-900 font-sans">
+    <div className="page">
       <Navbar />
 
       <main className="flex-grow">
-        <section
-          className="relative bg-cover bg-center bg-no-repeat h-36 sm:h-[24rem] md:h-[28rem]"
-          style={{ backgroundImage: `url(${groceriesImage})` }}
-        >
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="bg-rose-800/80 w-[96%] sm:w-[70%] md:w-[60%] text-white text-center p-2 sm:p-6 rounded shadow-lg">
-              <h2 className="text-xl sm:text-3xl md:text-4xl font-bold mb-1 sm:mb-4">
-                Explore Trader Joe's Reviews
-              </h2>
-              <p className="text-sm sm:text-lg mb-2 sm:mb-4">
-                Find the top-rated products and share your own feedback with the community.
-              </p>
-              {user ? (
-                <button
-                  onClick={() => {
-                    const searchSection = document.getElementById("search-section");
-                    if (searchSection) {
-                      searchSection.scrollIntoView({ behavior: "smooth" });
-                    }
-                  }}
-                  className="inline-block px-4 py-2 sm:px-6 sm:py-3 bg-rose-900 rounded text-white hover:bg-red-700 text-sm sm:text-base"
-                >
-                  Browse
-                </button>
-              ) : (
-                <Link
-                  to="/login"
-                  className="inline-block px-4 py-2 sm:px-6 sm:py-3 bg-rose-900 rounded text-white hover:bg-red-700 text-sm sm:text-base"
-                >
-                  Log In
-                </Link>
-              )}
-            </div>
+        {/* ───── Hero ───── */}
+        <section className="relative overflow-hidden">
+          <img
+            src={groceriesImage}
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover"
+            fetchpriority="high"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/60 to-brand-900/30" />
+          <div className="relative container-page pt-10 pb-14 sm:pt-20 sm:pb-24 text-white">
+            <h1 className="font-display text-[2rem] leading-[1.1] sm:text-5xl font-semibold max-w-xl">
+              Explore Trader Joe's reviews
+            </h1>
+            <p className="mt-2 sm:mt-4 text-[15px] sm:text-lg text-white/85 max-w-md">
+              Find the top-rated products and share your own feedback with the community.
+            </p>
+            {!user && (
+              <Link to="/login" className="btn mt-5 h-11 px-5 bg-white text-brand-800 hover:bg-brand-50">
+                Log in to review
+              </Link>
+            )}
           </div>
         </section>
 
-        <div id="search-section" className="max-w-2xl mx-auto px-2 mt-3 sm:px-4 sm:mt-6">
-          <div className="flex flex-row gap-2 sm:flex-row items-center justify-center">
+        {/* ───── Search (overlaps hero) ───── */}
+        <div id="search-section" className="container-page -mt-6 relative z-10">
+          <div className="relative max-w-2xl">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-faint pointer-events-none" />
             <input
-              type="text"
-              placeholder="Search for a product..."
+              type="search"
+              inputMode="search"
+              placeholder="Search products…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="flex-grow p-2 sm:p-3 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-auto text-sm sm:text-base"
+              className="input h-12 pl-12 pr-11 rounded-2xl shadow-lift border-transparent"
+              aria-label="Search products"
             />
-            <Link
-              to="/add-item"
-              className="flex items-center gap-1 px-2 py-2 sm:px-4 sm:py-2 bg-green-600 text-white rounded hover:bg-green-700 whitespace-nowrap text-sm sm:text-base"
-            >
-              <Plus className="w-4 h-4" />
-              <span className="sm:inline hidden">Add New Item</span>
-              <span className="inline sm:hidden">+</span>
-            </Link>
-            <Link
-              to="/categories"
-              className="flex items-center gap-1 px-2 py-2 sm:px-4 sm:py-2 bg-rose-800 text-white rounded hover:bg-rose-900 whitespace-nowrap text-sm sm:text-base"
-            >
-              <Grid className="w-4 h-4" />
-              <span className="sm:inline hidden">Browse Categories</span>
-              <span className="inline sm:hidden">Browse</span>
-            </Link>
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-ink-muted hover:bg-cream-100"
+                aria-label="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Mobile: show all categories as bins with 2 products each, stacked vertically */}
-        <div className="sm:hidden flex flex-col items-center mt-3 gap-2">
-          {categories.map((cat, catIndex) => {
-            const catProducts = categorized[cat] || [];
-            if (catProducts.length === 0) return null;
-            return (
-              <section key={cat} className="w-full bg-gray-50 border shadow rounded p-3 mb-3">
-                <div className="flex justify-between items-center mb-2 px-1">
-                  <h2 className="text-lg font-semibold">{cat}</h2>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {catProducts.slice(0, 2).map((product, idx) => (
-                    <ProductCard
-                      key={product.id}
-                      productId={product.id}
-                      name={product.name}
-                      image={product.image}
-                      images={product.images}
-                      thumbnailUrls={product.thumbnailUrls}
-                      description={product.description}
-                      avgRating={product.avgRating}
-                      reviewCount={product.reviewCount}
-                      onReviewSubmit={handleReviewSubmit}
-                      user={user}
-                      seasonal={product.seasonal}
-                      season={product.season}
-                      newUntil={product.newUntil}
-                      priority={catIndex === 0 && idx < 2}
+        {searching ? (
+          /* ───── Search results ───── */
+          <section className="container-page mt-6">
+            <p className="text-sm text-ink-muted mb-3">
+              {searchResults.length === 0
+                ? `No products match “${debouncedQuery}”.`
+                : `${searchResults.length} result${searchResults.length === 1 ? "" : "s"} for “${debouncedQuery}”`}
+            </p>
+            {searchResults.length === 0 ? (
+              <div className="card p-6 text-center">
+                <div className="text-4xl mb-2">🔍</div>
+                <p className="text-ink-muted mb-4">Can't find it? Help the community by adding it.</p>
+                <Link to="/add-item" className="btn-primary">Add a new item</Link>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
+                {searchResults.slice(0, 60).map((p, idx) => (
+                  <ProductCard key={p.id} productId={p.id} {...p} priority={idx < 4} />
+                ))}
+              </div>
+            )}
+          </section>
+        ) : (
+          <>
+            {/* ───── Quick links ───── */}
+            <div className="container-page mt-5 grid grid-cols-3 gap-2 sm:gap-3 max-w-2xl sm:mx-0 lg:mx-auto lg:max-w-6xl">
+              {quickLinks.map(({ to, label, sub, icon: Icon, tint }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  className="card flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 p-3 active:scale-[0.97] transition sm:hover:shadow-lift"
+                >
+                  <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${tint}`}>
+                    <Icon className="w-5 h-5" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-semibold leading-tight">{label}</span>
+                    <span className="block text-[11px] text-ink-muted">{sub}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+
+            {/* ───── Category chips (sticky) ───── */}
+            <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-16 z-30 mt-5 bg-cream/90 backdrop-blur border-b border-cream-200/70">
+              <div className="container-page flex gap-2 overflow-x-auto no-scrollbar py-2.5">
+                <Link to="/categories" className="chip chip-active shrink-0">
+                  <LayoutGrid className="w-4 h-4" /> All
+                </Link>
+                {(loading ? categories : visibleCategories).map((cat) => (
+                  <a key={cat} href={`#cat-${slugifyCategory(cat)}`} className="chip shrink-0">
+                    {cat}
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            {/* ───── Category rows ───── */}
+            <div className="mt-4 space-y-8 sm:space-y-12">
+              {loading
+                ? [0, 1, 2].map((i) => <RowSkeleton key={i} />)
+                : visibleCategories.map((cat, catIndex) => (
+                    <CategoryRow
+                      key={cat}
+                      title={cat}
+                      products={categorized[cat]}
+                      isFirst={catIndex === 0}
                     />
                   ))}
-                </div>
-                <div className="mt-3 text-center">
-                  <Link
-                    to={`/category/${slugifyCategory(cat)}`}
-                    className="inline-block px-4 py-2 bg-rose-800 text-white rounded hover:bg-rose-900 text-sm"
-                  >
-                    View All
-                  </Link>
-                </div>
-              </section>
-            );
-          })}
-        </div>
-
-        {/* Desktop/tablet: show all categories as before */}
-        <div className="hidden sm:block p-6 space-y-12">
-          {totalFiltered === 0 ? (
-            <p className="text-center text-gray-500 text-lg mt-10">
-              No products match your search.
-            </p>
-          ) : (
-            categories.map((cat, catIndex) => {
-              const catProducts = categorized[cat] || [];
-              if (catProducts.length === 0) return null;
-              return (
-                <CategorySection
-                  key={cat}
-                  id={cat.toLowerCase().replace(/\s+/g, "-")}
-                  title={cat}
-                  products={catProducts}
-                  onReviewSubmit={handleReviewSubmit}
-                  user={user}
-                  isFirst={catIndex === 0}
-                />
-              );
-            })
-          )}
-        </div>
+            </div>
+          </>
+        )}
       </main>
 
       <NewActivityWindow />
@@ -274,65 +220,68 @@ export default function App() {
   );
 }
 
-function CategorySection({ id, title, products, onReviewSubmit, user, isFirst = false }) {
-  const [isOpen, setIsOpen] = useState(true);
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 640);
-
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 640);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  const preview = isMobile ? products.slice(0, 2) : products.slice(0, 6);
+function CategoryRow({ title, products, isFirst = false }) {
+  const slug = slugifyCategory(title);
+  const preview = products.slice(0, 10);
 
   return (
-    <section id={id} className="bg-gray-50 border shadow rounded p-3 transition mb-6">
-      <div
-        className="flex justify-between items-center cursor-pointer mb-2"
-        onClick={() => setIsOpen(!isOpen)}
-      >
-        <h2 className="text-2xl font-semibold">{title}</h2>
-        <ChevronDown
-          className={`w-5 h-5 text-gray-600 transition-transform duration-300 ${
-            isOpen ? "rotate-180" : "rotate-0"
-          }`}
-        />
+    <section id={`cat-${slug}`} className="scroll-mt-32 lg:scroll-mt-36">
+      <div className="container-page flex items-end justify-between mb-3">
+        <h2 className="section-title">{title}</h2>
+        <Link
+          to={`/category/${slug}`}
+          className="flex items-center text-sm font-semibold text-brand-800 hover:underline shrink-0 ml-3"
+        >
+          See all {products.length > preview.length ? products.length : ""}
+          <ChevronRight className="w-4 h-4" />
+        </Link>
       </div>
 
-      {isOpen && (
-        <div className="transition-all duration-300 ease-in-out">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-            {preview.map((product, idx) => (
-              <ProductCard
-                key={product.id}
-                productId={product.id}
-                name={product.name}
-                image={product.image}
-                images={product.images}
-                thumbnailUrls={product.thumbnailUrls}
-                description={product.description}
-                avgRating={product.avgRating}
-                reviewCount={product.reviewCount}
-                onReviewSubmit={onReviewSubmit}
-                user={user}
-                seasonal={product.seasonal}
-                season={product.season}
-                newUntil={product.newUntil}
-                priority={isFirst && idx < 6}
-              />
-            ))}
-          </div>
-          <div className="mt-4 text-center">
-            <Link
-              to={`/category/${slugifyCategory(title)}`}
-              className="inline-block px-4 py-2 bg-rose-800 text-white rounded hover:bg-rose-900"
-            >
-              View All
-            </Link>
-          </div>
+      {/* Mobile: horizontal swipe row. sm+: grid with 6 items */}
+      <div className="container-page">
+        <div className="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-4 pb-1 sm:grid sm:grid-cols-3 lg:grid-cols-6 sm:gap-4 sm:overflow-visible">
+          {preview.map((product, idx) => (
+            <ProductCard
+              key={product.id}
+              productId={product.id}
+              {...product}
+              priority={isFirst && idx < 3}
+              className={`w-[42vw] max-w-[200px] shrink-0 snap-start sm:w-auto sm:max-w-none ${
+                idx >= 6 ? "sm:hidden" : ""
+              }`}
+            />
+          ))}
+          {/* Trailing "see all" tile on mobile */}
+          <Link
+            to={`/category/${slug}`}
+            className="sm:hidden w-[30vw] shrink-0 snap-start card flex flex-col items-center justify-center gap-2 text-brand-800 font-semibold text-sm"
+          >
+            <span className="w-10 h-10 rounded-full bg-brand-50 flex items-center justify-center">
+              <ChevronRight className="w-5 h-5" />
+            </span>
+            See all
+          </Link>
         </div>
-      )}
+      </div>
     </section>
+  );
+}
+
+function RowSkeleton() {
+  return (
+    <div className="container-page">
+      <div className="h-6 w-40 rounded bg-cream-200 animate-pulse mb-3" />
+      <div className="flex gap-3 overflow-hidden sm:grid sm:grid-cols-3 lg:grid-cols-6 sm:gap-4">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className={`w-[42vw] max-w-[200px] shrink-0 sm:w-auto sm:max-w-none card overflow-hidden ${i >= 3 ? "hidden sm:block" : ""}`}>
+            <div className="aspect-square bg-cream-100 animate-pulse" />
+            <div className="p-3 space-y-2">
+              <div className="h-3.5 w-4/5 rounded bg-cream-200 animate-pulse" />
+              <div className="h-3 w-1/2 rounded bg-cream-100 animate-pulse" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

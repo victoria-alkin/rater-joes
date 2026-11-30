@@ -147,7 +147,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Write your review..."
-          className="w-full p-2 border rounded"
+          className="field"
           required
         />
 
@@ -156,7 +156,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
           <select
             value={rating}
             onChange={(e) => setRating(Number(e.target.value))}
-            className="p-2 border rounded"
+            className="field w-auto"
           >
             {[1, 2, 3, 4, 5].map((r) => (
               <option key={r} value={r}>
@@ -223,7 +223,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
                   type="file"
                   accept="image/*"
                   onChange={(e) => handleImageChange(index, e.target.files[0])}
-                  className="w-full p-2 border rounded"
+                  className="field"
                 />
                 {file && (
                   <div className="relative inline-block mt-2">
@@ -250,7 +250,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
           <button
             type="submit"
             disabled={loading}
-            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
+            className="btn-primary disabled:opacity-50"
           >
             {loading ? "Updating..." : "Update Review"}
           </button>

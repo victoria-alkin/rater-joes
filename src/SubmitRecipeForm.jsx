@@ -189,7 +189,7 @@ export default function SubmitRecipeForm() {
             Recipe submitted! Thank you for sharing. It will appear after approval.
           </div>
           <button
-            className="mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 mx-auto block"
+            className="btn-primary mt-4 mx-auto flex"
             onClick={handleResetForm}
           >
             Submit another recipe
@@ -204,7 +204,7 @@ export default function SubmitRecipeForm() {
             placeholder="Recipe title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full p-2 border rounded"
+            className="field"
             required
           />
 
@@ -212,7 +212,7 @@ export default function SubmitRecipeForm() {
             placeholder="Short description (optional)"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full p-2 border rounded"
+            className="field"
             rows={2}
           />
 
@@ -220,7 +220,7 @@ export default function SubmitRecipeForm() {
             placeholder="Steps / ingredients"
             value={steps}
             onChange={(e) => setSteps(e.target.value)}
-            className="w-full p-2 border rounded"
+            className="field"
             rows={5}
             required
           />
@@ -233,7 +233,7 @@ export default function SubmitRecipeForm() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Type to search products..."
-              className="w-full p-2 border rounded"
+              className="field"
             />
 
             {searchQuery && (
@@ -301,7 +301,7 @@ export default function SubmitRecipeForm() {
                     type="file"
                     accept="image/*"
                     onChange={(e) => handleImageChange(index, e.target.files[0])}
-                    className="w-full max-w-xs p-2 border rounded text-sm"
+                    className="field max-w-xs"
                   />
                   {file && (
                     <>
@@ -350,7 +350,7 @@ export default function SubmitRecipeForm() {
 
           <button
             type="submit"
-            className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+            className="btn-primary"
           >
             Submit Recipe
           </button>
@@ -385,7 +385,7 @@ export default function SubmitRecipeForm() {
                 <div className="flex gap-2 mt-4">
                   <button
                     type="button"
-                    className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                    className="btn-primary"
                     onClick={handleCrop}
                   >
                     Crop & Save
@@ -399,7 +399,7 @@ export default function SubmitRecipeForm() {
                   </button>
                   <button
                     type="button"
-                    className="px-4 py-2 bg-blue-200 text-blue-800 rounded hover:bg-blue-300"
+                    className="btn-secondary"
                     onClick={() => cropperInstance && cropperInstance.rotate(90)}
                   >
                     Rotate 90°

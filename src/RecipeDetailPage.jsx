@@ -183,7 +183,7 @@ export default function RecipeDetailPage() {
 
   if (!recipe) {
     return (
-      <div className="min-h-screen flex flex-col bg-orange-50 text-gray-900">
+      <div className="page">
         <Helmet>
           <title>{recipe?.title || 'Recipe'}</title>
           <meta property="og:title" content={recipe?.title || ''} />
@@ -202,7 +202,7 @@ export default function RecipeDetailPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-orange-50 text-gray-900">
+    <div className="page">
       <Helmet>
         <title>{recipe?.title || 'Recipe'}</title>
         <meta property="og:title" content={recipe?.title || ''} />
@@ -318,7 +318,7 @@ export default function RecipeDetailPage() {
           {user?.uid === recipe.userId && (
             <button
               onClick={() => (window.location.href = `/edit-recipe/${id}`)}
-              className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
+              className="btn-primary btn-sm "
             >
               Edit Recipe
             </button>
@@ -445,11 +445,11 @@ export default function RecipeDetailPage() {
                 onChange={(e) => setCommentText(e.target.value)}
                 rows={3}
                 placeholder="Write a comment..."
-                className="w-full p-2 border rounded mb-2"
+                className="field mb-2"
               />
               <button
                 type="submit"
-                className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+                className="btn-primary"
               >
                 Post Comment
               </button>

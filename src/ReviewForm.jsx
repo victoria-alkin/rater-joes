@@ -4,6 +4,7 @@ import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db, getStorage } from "./firebase";
 import { useParams } from "react-router-dom";
 import { useAuth } from "./AuthContext";
+import { Star, ImagePlus, X, PenLine, ChevronDown } from "lucide-react";
 
 export default function ReviewForm({ onSubmit }) {
   const [text, setText] = useState("");
@@ -16,6 +17,8 @@ export default function ReviewForm({ onSubmit }) {
   const { user, userProfile } = useAuth();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [hoverRating, setHoverRating] = useState(0);
 
   const handleImageChange = (index, file) => {
     const updated = [...imageInputs];
@@ -40,6 +43,8 @@ export default function ReviewForm({ onSubmit }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
 
     try {
       if (!user) {
@@ -88,113 +93,127 @@ export default function ReviewForm({ onSubmit }) {
     } catch (err) {
       console.error("Error submitting review:", err);
       alert("Failed to submit review. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
+  const ratingLabels = ["", "Not for me", "It's okay", "Pretty good", "Really good", "Love it!"];
+  const shownRating = hoverRating || rating;
+
   return (
-    <div className="bg-green-500/20 border border-gray-300 p-6 rounded shadow mt-6">
-      <div
-        className="flex justify-between items-center cursor-pointer mb-4"
+    <div className="card mt-6 overflow-hidden">
+      <button
+        type="button"
+        className="w-full flex items-center gap-3 px-4 sm:px-5 h-14 text-left"
         onClick={() => setIsOpen(!isOpen)}
+        aria-expanded={isOpen}
       >
-        <h3 className="text-xl font-semibold">Leave a Review</h3>
-        <span
-          className={`w-5 h-5 text-gray-600 text-2xl font-bold transition-transform duration-300 ${
-            isOpen ? "rotate-45" : "rotate-0"
-          }`}
-        >
-          +
+        <span className="w-9 h-9 rounded-full bg-brand-50 text-brand-800 flex items-center justify-center">
+          <PenLine className="w-[18px] h-[18px]" />
         </span>
-      </div>
+        <span className="flex-1 font-semibold">Write a review</span>
+        <ChevronDown className={`w-5 h-5 text-ink-faint transition-transform ${isOpen ? "rotate-180" : ""}`} />
+      </button>
 
-      <div
-        className={`transition-all duration-300 ease-in-out overflow-hidden ${
-          isOpen ? "max-h-[1000px] opacity-100" : "max-h-0 opacity-0"
-        }`}
-      >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Write your review..."
-            className="w-full p-2 border rounded"
-            required
-          />
-
+      {isOpen && (
+        <form onSubmit={handleSubmit} className="px-4 sm:px-5 pb-5 space-y-5 border-t border-cream-100 pt-4 animate-fade-in">
+          {/* Star picker */}
           <div>
-            <label className="mr-2">Rating:</label>
-            <select
-              value={rating}
-              onChange={(e) => setRating(Number(e.target.value))}
-              className="p-2 border rounded"
-            >
-              {[1, 2, 3, 4, 5].map((r) => (
-                <option key={r} value={r}>
-                  {r} ⭐
-                </option>
-              ))}
-            </select>
+            <div className="text-sm font-medium mb-1.5">Your rating</div>
+            <div className="flex items-center gap-3">
+              <div className="flex" onMouseLeave={() => setHoverRating(0)}>
+                {[1, 2, 3, 4, 5].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setRating(r)}
+                    onMouseEnter={() => setHoverRating(r)}
+                    className="p-1 -m-0.5 active:scale-90 transition"
+                    aria-label={`${r} star${r > 1 ? "s" : ""}`}
+                    aria-pressed={rating === r}
+                  >
+                    <Star
+                      className={`w-8 h-8 transition ${
+                        r <= shownRating ? "fill-amber-400 text-amber-400" : "text-cream-200"
+                      }`}
+                      strokeWidth={1.5}
+                    />
+                  </button>
+                ))}
+              </div>
+              <span className="text-sm text-ink-muted">{ratingLabels[shownRating]}</span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div>
+            <label htmlFor="review-text" className="block text-sm font-medium mb-1.5">Your review</label>
+            <textarea
+              id="review-text"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="What did you think? Would you buy it again?"
+              rows={4}
+              className="input h-auto py-3 resize-y min-h-[110px]"
+              required
+            />
+          </div>
+
+          <div>
+            <div className="text-sm font-medium mb-1.5">Photos <span className="text-ink-faint font-normal">(optional)</span></div>
+            <div className="flex flex-wrap gap-2">
+              {imageInputs.map((file, index) =>
+                file ? (
+                  <div key={`${index}-${inputKey}`} className="relative">
+                    <img
+                      src={URL.createObjectURL(file)}
+                      alt={`Preview ${index + 1}`}
+                      className="w-20 h-20 object-cover rounded-xl border border-cream-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImage(index)}
+                      className="absolute -top-2 -right-2 bg-ink text-white rounded-full w-6 h-6 flex items-center justify-center shadow"
+                      aria-label="Remove photo"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <label
+                    key={`${index}-${inputKey}`}
+                    className="w-20 h-20 rounded-xl border-2 border-dashed border-cream-200 flex flex-col items-center justify-center gap-1 text-ink-muted text-[11px] font-medium cursor-pointer hover:border-brand-300 hover:text-brand-800 transition"
+                  >
+                    <ImagePlus className="w-5 h-5" />
+                    Add
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => e.target.files[0] && handleImageChange(index, e.target.files[0])}
+                      className="sr-only"
+                    />
+                  </label>
+                )
+              )}
+            </div>
+            <p className="text-xs text-ink-faint mt-1.5">Photos appear after a quick moderator check.</p>
+          </div>
+
+          <label className="flex items-center gap-2.5 text-sm cursor-pointer select-none">
             <input
               type="checkbox"
-              id="includeName"
               checked={includeName}
               onChange={(e) => setIncludeName(e.target.checked)}
-              className="w-4 h-4"
+              className="w-5 h-5 rounded accent-brand-800"
             />
-            <label htmlFor="includeName" className="text-sm">
-              Include my username in this review
-            </label>
-          </div>
+            Show my username on this review
+          </label>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Upload images:</label>
-            {imageInputs.map((file, index) => {
-              const isNextEmptyInput =
-                index > 0 && imageInputs[index] === null && imageInputs[index - 1] !== null;
-
-              return (
-                <div key={`${index}-${inputKey}`} className="relative mt-2">
-                  {isNextEmptyInput && (
-                    <p className="text-sm font-medium text-gray-700 mb-1">
-                      Add another image?
-                    </p>
-                  )}
-                  <input
-                    key={`${index}-${inputKey}`}
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => handleImageChange(index, e.target.files[0])}
-                    className="w-full p-2 border rounded"
-                  />
-                  {file && (
-                    <div className="relative inline-block mt-2">
-                      <img
-                        src={URL.createObjectURL(file)}
-                        alt={`Preview ${index + 1}`}
-                        className="w-24 h-24 object-cover rounded border"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveImage(index)}
-                        className="absolute top-[-8px] right-[-8px] bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
-                      >
-                        ✖
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <button className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700">
-            Submit Review
+          <button type="submit" disabled={submitting} className="btn-primary w-full sm:w-auto h-11 px-6">
+            {submitting ? "Posting…" : "Post review"}
           </button>
-      </form>
-    </div>
+        </form>
+      )}
     </div>
   );
 }

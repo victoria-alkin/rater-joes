@@ -4,6 +4,7 @@ import { collection, getDocs, query, where, Timestamp, documentId } from 'fireba
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { Link } from 'react-router-dom';
+import { Flame, Star, BookOpen, ChevronRight } from 'lucide-react';
 
 function get14DaysAgo() {
   const now = new Date();
@@ -96,56 +97,88 @@ export default function TrendingPage() {
     fetchTrending();
   }, []);
 
+  const medal = ['bg-amber-400 text-amber-950', 'bg-stone-300 text-stone-800', 'bg-orange-300 text-orange-950'];
+
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-yellow-50 to-orange-100 text-gray-900">
+    <div className="page">
       <Navbar />
-      <main className="flex-grow max-w-3xl mx-auto px-4 py-12">
-        <h1 className="text-4xl font-extrabold mb-10 text-center tracking-tight text-orange-800 drop-shadow">Trending Products</h1>
+      <main className="flex-grow container-page max-w-3xl py-6 sm:py-10">
+        <div className="flex items-center gap-3 mb-1">
+          <span className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+            <Flame className="w-6 h-6" />
+          </span>
+          <h1 className="page-title">Trending</h1>
+        </div>
+        <p className="text-ink-muted mb-5 sm:mb-8">
+          Products getting the most love in the last 14 days.
+        </p>
+
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-16">
-            <span className="text-5xl animate-spin-slow mb-4">🔥</span>
-            <p className="text-lg text-orange-700 font-semibold">Loading trending products...</p>
-          </div>
-        ) : trendingProducts.length === 0 ? (
-          <div className="flex flex-col items-center py-16">
-            <span className="text-5xl mb-2">🕵️‍♂️</span>
-            <p className="text-gray-500 text-center">No trending products found for the last 14 days.</p>
-          </div>
-        ) : (
-          <ul className="space-y-6">
-            {trendingProducts.map((product, idx) => (
-              <li key={product.id} className="flex items-center gap-5 bg-white/90 rounded-2xl shadow-lg hover:shadow-xl transition-shadow p-5 group">
-                <div className="flex flex-col items-center">
-                  <span className="text-2xl font-bold text-orange-600">#{idx + 1}</span>
-                  <img
-                    src={product.images?.[0] || product.image || ''}
-                    alt={product.name}
-                    className="w-24 h-24 object-cover rounded-full border-4 border-orange-200 shadow group-hover:scale-105 transition-transform mt-2"
-                  />
+          <ul className="space-y-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <li key={i} className="card p-3 flex items-center gap-3">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-cream-100 animate-pulse" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-2/3 rounded bg-cream-200 animate-pulse" />
+                  <div className="h-3 w-1/3 rounded bg-cream-100 animate-pulse" />
                 </div>
-                <div className="flex-1">
-                  <Link to={`/products/${product.id}`} className="text-2xl font-bold text-orange-800 hover:underline">
-                    {product.name}
-                  </Link>
-                  <div className="text-xs text-gray-500 mt-1 bg-orange-50 inline-block px-2 py-0.5 rounded-full">
-                    {product.category}
-                  </div>
-                  <div className="mt-2 flex gap-3 items-center">
-                    <span className="inline-flex items-center text-sm bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full">
-                      <span className="mr-1">⭐</span> {product.reviewCount} high reviews
-                    </span>
-                    <span className="inline-flex items-center text-sm bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full">
-                      <span className="mr-1">🍽️</span> {product.recipeCount} new recipes
-                    </span>
-                  </div>
-                </div>
-                <span className="text-3xl">🔥</span>
               </li>
             ))}
           </ul>
+        ) : trendingProducts.length === 0 ? (
+          <div className="card p-8 text-center">
+            <div className="text-4xl mb-2">🕵️</div>
+            <p className="text-ink-muted">No trending products found for the last 14 days.</p>
+          </div>
+        ) : (
+          <ol className="space-y-3">
+            {trendingProducts.map((product, idx) => (
+              <li key={product.id}>
+                <Link
+                  to={`/products/${product.id}`}
+                  className="card p-3 flex items-center gap-3 sm:gap-4 active:scale-[0.99] transition sm:hover:shadow-lift"
+                >
+                  <div className="relative shrink-0">
+                    <img
+                      src={product.thumbnailUrls?.[0] || product.images?.[0] || product.image || ''}
+                      alt=""
+                      loading={idx < 4 ? 'eager' : 'lazy'}
+                      className="w-16 h-16 sm:w-20 sm:h-20 object-cover rounded-xl bg-cream-100"
+                    />
+                    <span
+                      className={`absolute -top-2 -left-2 w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center ring-2 ring-white ${
+                        medal[idx] || 'bg-brand-800 text-white'
+                      }`}
+                    >
+                      {idx + 1}
+                    </span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold leading-snug line-clamp-2">{product.name}</div>
+                    <div className="text-xs text-ink-faint mt-0.5">{product.category}</div>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+                      {product.reviewCount > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          {product.reviewCount} high review{product.reviewCount === 1 ? '' : 's'}
+                        </span>
+                      )}
+                      {product.recipeCount > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-50 text-green-800">
+                          <BookOpen className="w-3 h-3" />
+                          {product.recipeCount} new recipe{product.recipeCount === 1 ? '' : 's'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <ChevronRight className="w-5 h-5 text-ink-faint shrink-0" />
+                </Link>
+              </li>
+            ))}
+          </ol>
         )}
       </main>
       <Footer />
     </div>
   );
-} 
+}
