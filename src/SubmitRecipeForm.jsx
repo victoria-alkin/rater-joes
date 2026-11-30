@@ -1,27 +1,28 @@
 import { useState, useEffect } from "react";
-import { X } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { X, CheckCircle2 } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
 import { db, getStorage } from "./firebase";
-import {
-  collection,
-  getDocs,
-  addDoc,
-  serverTimestamp,
-  getDoc,
-  doc,
-} from "firebase/firestore";
+import { collection, getDocs, addDoc, serverTimestamp, query, where } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
 import { useAuth } from "./AuthContext";
-import Lightbox from "yet-another-react-lightbox";
-import Zoom from "yet-another-react-lightbox/plugins/zoom";
-import "yet-another-react-lightbox/styles.css";
-import Cropper from "react-cropper";
-import "./assets/cropper.css";
 import RecipeCategoryPicker from "./RecipeCategoryPicker";
+import PhotoPicker from "./PhotoPicker";
+import { FormSection, Field, Toggle } from "./FormBits";
+import { notify } from "./feedback";
+
+const STEPS_PLACEHOLDER = `Ingredients:
+-Sweet potato
+-Olive oil
+-Salt
+
+Steps:
+-Preheat the oven to 400°F
+-Cut the sweet potato into cubes
+-Toss with oil and salt, bake 40 minutes`;
 
 export default function SubmitRecipeForm() {
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const [searchParams] = useSearchParams();
   const prefillProductId = searchParams.get("product");
 
@@ -31,149 +32,61 @@ export default function SubmitRecipeForm() {
   const [categories, setCategories] = useState([]);
   const [selectedProducts, setSelectedProducts] = useState([]);
   const [products, setProducts] = useState([]);
-  const [imageInputs, setImageInputs] = useState([null]);
+  const [photos, setPhotos] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [includeName, setIncludeName] = useState(true);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [lightboxIndex, setLightboxIndex] = useState(0);
-  const [cropModalOpen, setCropModalOpen] = useState(false);
-  const [cropIndex, setCropIndex] = useState(null);
-  const [cropperInstance, setCropperInstance] = useState(null);
-  const [imagePreviewUrls, setImagePreviewUrls] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
   const [submissionSuccess, setSubmissionSuccess] = useState(false);
 
   useEffect(() => {
     const fetchProducts = async () => {
-      const snapshot = await getDocs(collection(db, "products"));
-      const productList = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        name: doc.data().name,
-      }));
+      const snapshot = await getDocs(query(collection(db, "products"), where("approved", "==", true)));
+      const productList = snapshot.docs.map((d) => ({ id: d.id, name: d.data().name }));
       setProducts(productList);
-
-      // ✅ Pre-fill product if valid
       if (prefillProductId && productList.some((p) => p.id === prefillProductId)) {
         setSelectedProducts([prefillProductId]);
       }
     };
-    fetchProducts();
+    fetchProducts().catch((err) => console.error("Failed to load products:", err));
   }, [prefillProductId]);
-
-  const handleImageChange = (index, file) => {
-    if (!file) return;
-    const updated = [...imageInputs];
-    updated[index] = file;
-    setImageInputs(updated);
-
-    // Update preview URLs
-    const previewUrls = [...imagePreviewUrls];
-    previewUrls[index] = URL.createObjectURL(file);
-    setImagePreviewUrls(previewUrls);
-
-    if (updated.every((f) => f !== null)) {
-      setImageInputs([...updated, null]);
-      setImagePreviewUrls([...previewUrls, null]);
-    }
-  };
-
-  const handleRemoveImage = (index) => {
-    const updated = [...imageInputs];
-    updated.splice(index, 1);
-    const previewUrls = [...imagePreviewUrls];
-    previewUrls.splice(index, 1);
-
-    if (updated.length === 0 || updated.every((f) => f !== null)) {
-      updated.push(null);
-      previewUrls.push(null);
-    }
-
-    setImageInputs(updated);
-    setImagePreviewUrls(previewUrls);
-  };
-
-  const openCropModal = (index) => {
-    setCropIndex(index);
-    setCropModalOpen(true);
-  };
-
-  const handleCrop = () => {
-    if (!cropperInstance || cropIndex == null) return;
-    cropperInstance.getCroppedCanvas().toBlob((blob) => {
-      if (blob) {
-        const file = new File([blob], imageInputs[cropIndex].name, { type: blob.type });
-        const updated = [...imageInputs];
-        updated[cropIndex] = file;
-        setImageInputs(updated);
-        // Update preview
-        const previewUrls = [...imagePreviewUrls];
-        previewUrls[cropIndex] = URL.createObjectURL(file);
-        setImagePreviewUrls(previewUrls);
-      }
-      setCropModalOpen(false);
-      setCropIndex(null);
-    }, imageInputs[cropIndex].type);
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!user || !title || !steps) return;
+    if (!user || !title.trim() || !steps.trim() || submitting) return;
+    setSubmitting(true);
+    try {
+      const storage = await getStorage();
+      // Upload in parallel but keep the order the photos were arranged in
+      const imageUrls = await Promise.all(
+        photos.map(async (file) => {
+          const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+          const imageRef = ref(storage, `recipe-images/${uniqueSuffix}-${file.name || "photo.jpg"}`);
+          await uploadBytes(imageRef, await shrinkImage(file));
+          return getDownloadURL(imageRef);
+        })
+      );
 
-    const imageUrls = [];
-
-    const uploadPromises = imageInputs
-      .filter(Boolean)
-      .map(async (file) => {
-        const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
-        const imageRef = ref(await getStorage(), `recipe-images/${uniqueSuffix}-${file.name}`);
-        await uploadBytes(imageRef, await shrinkImage(file));
-        const url = await getDownloadURL(imageRef);
-        imageUrls.push(url);
+      await addDoc(collection(db, "recipes"), {
+        title: title.trim(),
+        description: description.trim(),
+        steps,
+        productIds: selectedProducts,
+        categories,
+        images: imageUrls,
+        createdAt: serverTimestamp(),
+        userId: user.uid,
+        nickname: includeName ? userProfile?.nickname || null : null,
+        approved: false,
       });
 
-    await Promise.all(uploadPromises);
-
-    let nickname = null;
-    if (includeName) {
-      try {
-        const userDoc = await getDoc(doc(db, "users", user.uid));
-        if (userDoc.exists()) {
-          nickname = userDoc.data().nickname || null;
-        }
-      } catch (err) {
-        nickname = null;
-      }
+      setSubmissionSuccess(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      console.error("Failed to submit recipe:", err);
+      notify("Sorry, your recipe couldn't be submitted. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
-
-    await addDoc(collection(db, "recipes"), {
-      title,
-      description,
-      steps,
-      productIds: selectedProducts,
-      categories,
-      images: imageUrls,
-      createdAt: serverTimestamp(),
-      userId: user.uid,
-      nickname: includeName ? nickname : null,
-      approved: false,
-    });
-
-    // Reset form
-    setTitle("");
-    setDescription("");
-    setSteps("");
-    setCategories([]);
-    setSelectedProducts([]);
-    setImageInputs([null]);
-    setIncludeName(true);
-    setSubmissionSuccess(true);
-  };
-
-  const handleProductToggle = (productId) => {
-    setSelectedProducts((prev) =>
-      prev.includes(productId)
-        ? prev.filter((id) => id !== productId)
-        : [...prev, productId]
-    );
   };
 
   const handleResetForm = () => {
@@ -183,242 +96,162 @@ export default function SubmitRecipeForm() {
     setSteps("");
     setCategories([]);
     setSelectedProducts([]);
-    setImageInputs([null]);
+    setPhotos([]);
     setIncludeName(true);
-    setImagePreviewUrls([]);
   };
 
-  return (
-    <div className="max-w-2xl mx-auto p-4 bg-white shadow rounded space-y-4">
-      {submissionSuccess ? (
-        <>
-          <div className="mt-4 p-3 bg-green-100 text-green-800 rounded text-center font-semibold">
-            Recipe submitted! Thank you for sharing. It will appear after approval.
-          </div>
-          <button
-            className="btn-primary mt-4 mx-auto flex"
-            onClick={handleResetForm}
-          >
-            Submit another recipe
-          </button>
-        </>
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <h2 className="text-2xl font-bold mb-2">Submit a Recipe</h2>
+  if (submissionSuccess) {
+    return (
+      <div className="card p-8 text-center max-w-md mx-auto mt-6">
+        <span className="mx-auto mb-3 w-12 h-12 rounded-full bg-green-50 text-green-700 flex items-center justify-center">
+          <CheckCircle2 className="w-7 h-7" />
+        </span>
+        <h1 className="font-display text-2xl font-semibold mb-2">Thanks for sharing!</h1>
+        <p className="text-ink-muted mb-6">Your recipe was sent for review. It will appear once it's approved.</p>
+        <div className="flex flex-col sm:flex-row gap-2 justify-center">
+          <button onClick={handleResetForm} className="btn-primary h-11 px-6">Share another recipe</button>
+          <Link to="/recipes" className="btn-secondary h-11 px-6">Browse recipes</Link>
+        </div>
+      </div>
+    );
+  }
 
+  const q = searchQuery.trim().toLowerCase();
+  const productMatches = q
+    ? products.filter((p) => p.name?.toLowerCase().includes(q) && !selectedProducts.includes(p.id)).slice(0, 8)
+    : [];
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="mb-2">
+        <h1 className="page-title">Share a recipe</h1>
+        <p className="text-ink-muted mt-1">
+          Show the community how you use your Trader Joe's favorites. Recipes are reviewed before they appear.
+        </p>
+      </div>
+
+      <FormSection title="The basics">
+        <Field label="Recipe name" htmlFor="recipe-title">
           <input
+            id="recipe-title"
             type="text"
-            placeholder="Recipe title"
+            placeholder="e.g. Oven-cooked Sweet Potato"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="field"
+            className="input"
             required
           />
-
+        </Field>
+        <Field label="Short description" optional htmlFor="recipe-description">
           <textarea
-            placeholder="Short description (optional)"
+            id="recipe-description"
+            placeholder="What makes it good? When do you make it?"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="field"
+            className="input h-auto py-3 resize-y"
             rows={2}
           />
+        </Field>
+        <RecipeCategoryPicker value={categories} onChange={setCategories} />
+      </FormSection>
 
-          <RecipeCategoryPicker value={categories} onChange={setCategories} />
+      <FormSection
+        title="Ingredients & steps"
+        hint={'Start each line with "-" and use "Ingredients:" and "Steps:" as headings. They\'ll show as a list and numbered steps.'}
+      >
+        <textarea
+          aria-label="Ingredients and steps"
+          placeholder={STEPS_PLACEHOLDER}
+          value={steps}
+          onChange={(e) => setSteps(e.target.value)}
+          className="input h-auto py-3 min-h-[220px] resize-y font-sans"
+          rows={10}
+          required
+        />
+      </FormSection>
 
-          <textarea
-            placeholder="Steps / ingredients"
-            value={steps}
-            onChange={(e) => setSteps(e.target.value)}
-            className="field"
-            rows={5}
-            required
+      <FormSection title="Trader Joe's products used" hint="Tag the products so people can find this recipe from their pages.">
+        <div className="relative">
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search products to tag…"
+            className="input"
+            aria-label="Search products to tag"
           />
-
-          <div className="space-y-2">
-            <p className="font-semibold">Tag Trader Joe's products:</p>
-
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Type to search products..."
-              className="field"
-            />
-
-            {searchQuery && (
-              <ul className="bg-white border rounded shadow max-h-40 overflow-y-auto">
-                {products
-                  .filter(
-                    (p) =>
-                      p.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
-                      !selectedProducts.includes(p.id)
-                  )
-                  .map((p) => (
-                    <li
-                      key={p.id}
-                      onClick={() => {
-                        setSelectedProducts([...selectedProducts, p.id]);
-                        setSearchQuery(""); // Clear search after select
-                      }}
-                      className="p-2 hover:bg-gray-100 cursor-pointer text-sm"
-                    >
-                      {p.name}
-                    </li>
-                  ))}
-              </ul>
-            )}
-
-            {selectedProducts.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {selectedProducts.map((id) => {
-                  const product = products.find((p) => p.id === id);
-                  return (
-                    <span
-                      key={id}
-                      className="bg-rose-200 text-rose-800 px-2 py-1 rounded-full text-xs flex items-center gap-1"
-                    >
-                      {product?.name}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedProducts((prev) =>
-                            prev.filter((pid) => pid !== id)
-                          )
-                        }
-                        className="text-rose-800 hover:text-red-600"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <label className="block text-sm font-medium mb-1">Upload images:</label>
-            {imageInputs.map((file, index) => {
-              const isNextEmptyInput =
-                index > 0 && imageInputs[index] === null && imageInputs[index - 1] !== null;
+          {q && (
+            <div className="absolute z-20 mt-1 w-full card p-1 max-h-64 overflow-y-auto">
+              {productMatches.length === 0 ? (
+                <div className="px-3 py-2 text-sm text-ink-faint">No products found</div>
+              ) : (
+                productMatches.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedProducts((prev) => [...prev, p.id]);
+                      setSearchQuery("");
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-cream-100"
+                  >
+                    {p.name}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+        {selectedProducts.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {selectedProducts.map((id) => {
+              const product = products.find((p) => p.id === id);
               return (
-                <div key={index} className="relative mt-2 flex items-center gap-4">
-                  {isNextEmptyInput && (
-                    <p className="text-sm font-medium text-gray-700 mb-1">Add another image?</p>
-                  )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => handleImageChange(index, e.target.files[0])}
-                    className="field max-w-xs"
-                  />
-                  {file && (
-                    <>
-                      <img
-                        src={imagePreviewUrls[index]}
-                        alt={`Preview ${index + 1}`}
-                        className="w-24 h-24 object-cover rounded border cursor-pointer"
-                        onClick={() => {
-                          setLightboxIndex(index);
-                          setLightboxOpen(true);
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveImage(index)}
-                        className="ml-2 bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
-                      >
-                        <X className="w-3 h-3" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openCropModal(index)}
-                        className="ml-2 bg-blue-600 text-white rounded px-2 py-1 text-xs"
-                      >
-                        Crop/Rotate
-                      </button>
-                    </>
-                  )}
-                </div>
+                <span
+                  key={id}
+                  className="inline-flex items-center gap-1 h-8 pl-3 pr-1 rounded-full bg-brand-50 text-brand-800 text-sm font-medium"
+                >
+                  {product?.name || "Product"}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedProducts((prev) => prev.filter((pid) => pid !== id))}
+                    className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-brand-100"
+                    aria-label={`Remove ${product?.name || "product"}`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </span>
               );
             })}
           </div>
+        )}
+      </FormSection>
 
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="includeName"
-              checked={includeName}
-              onChange={e => setIncludeName(e.target.checked)}
-              className="w-4 h-4"
-            />
-            <label htmlFor="includeName" className="text-sm">
-              Include my username in this recipe
-            </label>
-          </div>
+      <FormSection title="Photos" hint="Optional, but recipes with photos get a lot more attention.">
+        <PhotoPicker files={photos} onChange={setPhotos} />
+      </FormSection>
 
-          <button
-            type="submit"
-            className="btn-primary"
-          >
-            Submit Recipe
-          </button>
+      <FormSection>
+        <Toggle
+          id="include-name"
+          checked={includeName}
+          onChange={setIncludeName}
+          title="Show my username"
+          description={
+            userProfile?.nickname
+              ? `Shown as "by ${userProfile.nickname}" on the recipe.`
+              : "You don't have a username set, so the recipe won't show a name."
+          }
+        />
+      </FormSection>
 
-          {lightboxOpen && (
-            <Lightbox
-              open={lightboxOpen}
-              close={() => setLightboxOpen(false)}
-              index={lightboxIndex}
-              slides={imagePreviewUrls.filter(Boolean).map((src) => ({ src }))}
-              plugins={[Zoom]}
-              zoom={{ maxZoomPixelRatio: 4 }}
-            />
-          )}
-
-          {cropModalOpen && cropIndex != null && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60">
-              <div className="bg-white p-6 rounded shadow-lg max-w-lg w-full flex flex-col items-center">
-                <Cropper
-                  src={imagePreviewUrls[cropIndex]}
-                  style={{ height: 300, width: "100%" }}
-                  // aspectRatio={1}
-                  guides={true}
-                  viewMode={1}
-                  dragMode="move"
-                  scalable={true}
-                  cropBoxResizable={true}
-                  cropBoxMovable={true}
-                  rotatable={true}
-                  onInitialized={setCropperInstance}
-                />
-                <div className="flex gap-2 mt-4">
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={handleCrop}
-                  >
-                    Crop & Save
-                  </button>
-                  <button
-                    type="button"
-                    className="px-4 py-2 bg-gray-400 text-white rounded hover:bg-gray-500"
-                    onClick={() => setCropModalOpen(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => cropperInstance && cropperInstance.rotate(90)}
-                  >
-                    Rotate 90°
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </form>
-      )}
-    </div>
+      <button
+        type="submit"
+        disabled={!title.trim() || !steps.trim() || submitting}
+        className="btn-primary w-full h-12 text-base"
+      >
+        {submitting ? "Submitting…" : "Submit for review"}
+      </button>
+    </form>
   );
 }

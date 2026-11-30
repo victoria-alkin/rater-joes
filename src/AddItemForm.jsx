@@ -1,588 +1,341 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { notify } from "./feedback";
-import { ArrowDown, ArrowUp, Crop, X } from "lucide-react";
-import { useNavigate, Link, useSearchParams } from "react-router-dom";
-import {
-  collection,
-  addDoc,
-  serverTimestamp,
-  getDocs,
-  doc,
-  updateDoc
-} from "firebase/firestore";
-import { db } from "./firebase";
+import { CheckCircle2, ShoppingBasket, ChevronRight } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { collection, addDoc, serverTimestamp, getDocs, query, where } from "firebase/firestore";
+import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
-import { ref, uploadBytesResumable, getDownloadURL, listAll } from "firebase/storage";
-import { getStorage } from "./firebase";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import categories from "./categories";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
-import { addMonths } from 'date-fns';
-import Lightbox from "yet-another-react-lightbox";
-import Zoom from "yet-another-react-lightbox/plugins/zoom";
-import "yet-another-react-lightbox/styles.css";
-import Cropper from "react-cropper";
-import "./assets/cropper.css";
-import imageCompression from "browser-image-compression";
+import { addMonths } from "date-fns";
+import PhotoPicker from "./PhotoPicker";
+import EmptyIcon from "./EmptyIcon";
+import shrinkImage from "./utils/shrinkImage";
+import { FormSection, Field, Toggle } from "./FormBits";
+
+const SEASONS = ["Winter", "Spring", "Summer", "Fall"];
+
+const normalize = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 export default function AddItemForm() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
+  const { user, authReady } = useAuth();
   const [searchParams] = useSearchParams();
 
   const prefillCategory = searchParams.get("category");
-  const isValidPrefill = categories.includes(prefillCategory);
-  const [category, setCategory] = useState(isValidPrefill ? prefillCategory : categories[0]);
+  const initialCategory = categories.includes(prefillCategory) ? prefillCategory : "";
 
   const [name, setName] = useState("");
   const [debouncedName, setDebouncedName] = useState("");
-  const debounceTimeout = useRef();
-  const [imageInputs, setImageInputs] = useState([null]);
-  const fileInputRefs = useRef([]);
+  const [category, setCategory] = useState(initialCategory);
+  const [photos, setPhotos] = useState([]);
   const [description, setDescription] = useState("");
   const [isSeasonal, setIsSeasonal] = useState(false);
   const [season, setSeason] = useState("Winter");
-  const [submitted, setSubmitted] = useState(false);
-
-  const [suggestedMatch, setSuggestedMatch] = useState(null);
-  const [checkingDuplicates, setCheckingDuplicates] = useState(false);
-
-  const [loading, setLoading] = useState(false);
-
   const [isNew, setIsNew] = useState(false);
 
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [lightboxIndex, setLightboxIndex] = useState(0);
-  const [cropModalOpen, setCropModalOpen] = useState(false);
-  const [cropIndex, setCropIndex] = useState(null);
-  const [cropperInstance, setCropperInstance] = useState(null);
+  const [existing, setExisting] = useState([]); // approved products, for the duplicate check
+  const [dismissedMatches, setDismissedMatches] = useState(false);
 
+  const [loading, setLoading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [submitted, setSubmitted] = useState(false);
+
+  // Load existing product names once (not on every keystroke)
+  useEffect(() => {
+    if (!user) return;
+    getDocs(query(collection(db, "products"), where("approved", "==", true)))
+      .then((snap) => setExisting(snap.docs.map((d) => ({ id: d.id, ...d.data() }))))
+      .catch((err) => console.error("Failed to load products for duplicate check:", err));
+  }, [user]);
 
   useEffect(() => {
-    if (imageInputs.length === 0 || imageInputs.every((f) => f !== null)) {
-      setImageInputs((prev) => [...prev, null]);
-    }
-  }, [imageInputs]);  
-
-  // Debounce the name input for similarity check
-  useEffect(() => {
-    if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
-    debounceTimeout.current = setTimeout(() => {
-      setDebouncedName(name);
-    }, 300);
-    return () => clearTimeout(debounceTimeout.current);
+    const t = setTimeout(() => setDebouncedName(name), 250);
+    return () => clearTimeout(t);
   }, [name]);
 
-  // Only check for similar product if 3+ characters
-  useEffect(() => {
-    if (debouncedName.length >= 3) {
-      checkForSimilarProduct(debouncedName);
-    } else {
-      setSuggestedMatch(null);
-    }
-    // eslint-disable-next-line
-  }, [debouncedName]);
+  useEffect(() => setDismissedMatches(false), [debouncedName]);
 
-  const checkForSimilarProduct = async (inputName) => {
-    setCheckingDuplicates(true);
-    const snapshot = await getDocs(collection(db, "products"));
-    const normalizedInput = inputName.toLowerCase();
+  // Products that look like the one being added (exact match first)
+  const matches = useMemo(() => {
+    const q = normalize(debouncedName);
+    if (q.length < 3) return [];
+    return existing
+      .map((p) => {
+        const n = normalize(p.name);
+        const rank = n === q ? 0 : n.startsWith(q) || q.startsWith(n) ? 1 : n.includes(q) || q.includes(n) ? 2 : -1;
+        return { p, rank };
+      })
+      .filter((x) => x.rank >= 0)
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, 3)
+      .map((x) => x.p);
+  }, [debouncedName, existing]);
 
-    let bestMatch = null;
-    snapshot.forEach((doc) => {
-      const p = doc.data();
-      const name = p.name.toLowerCase();
-      const similarity =
-        normalizedInput.includes(name) || name.includes(normalizedInput);
-      if (similarity && name !== normalizedInput) {
-        bestMatch = { id: doc.id, ...p };
-      }
-    });
-
-    setSuggestedMatch(bestMatch);
-    setCheckingDuplicates(false);
+  const resetForm = () => {
+    setSubmitted(false);
+    setName("");
+    setCategory(initialCategory);
+    setPhotos([]);
+    setDescription("");
+    setIsSeasonal(false);
+    setSeason("Winter");
+    setIsNew(false);
+    setUploadProgress(0);
   };
-
-  const handleImageChange = async (index, file) => {
-    if (!file) return;
-    try {
-      const compressedFile = await imageCompression(file, {
-        maxSizeMB: 1,
-        maxWidthOrHeight: 1920,
-        useWebWorker: true
-      });
-      const updatedInputs = [...imageInputs];
-      updatedInputs[index] = compressedFile;
-      setImageInputs(updatedInputs);
-    } catch (err) {
-      // fallback to original file if compression fails
-      const updatedInputs = [...imageInputs];
-      updatedInputs[index] = file;
-      setImageInputs(updatedInputs);
-    }
-  };    
-
-  const handleRemoveImage = (index) => {
-    // Clear the file input field
-    if (fileInputRefs.current[index]) {
-      fileInputRefs.current[index].value = null;
-    }
-  
-    // Remove image and ref at index
-    const updatedInputs = [...imageInputs];
-    updatedInputs.splice(index, 1);
-    fileInputRefs.current.splice(index, 1);
-  
-    // If all are filled, add a new empty slot
-    if (updatedInputs.length === 0 || updatedInputs.every((f) => f !== null)) {
-      updatedInputs.push(null);
-    }
-  
-    setImageInputs(updatedInputs);
-  };  
-
-const moveImage = (fromIndex, toIndex) => {
-  const updated = [...imageInputs];
-  const [moved] = updated.splice(fromIndex, 1);
-  updated.splice(toIndex, 0, moved);
-  setImageInputs(updated);
-};
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
+    if (!category) {
+      notify("Please choose a category.", "error");
+      return;
+    }
     setLoading(true);
     setUploadProgress(0);
     try {
       const storage = await getStorage();
-      const files = imageInputs.filter(Boolean);
-      let totalBytes = 0;
-      let uploadedBytes = 0;
-      let uploadResults = [];
+      const files = await Promise.all(photos.map((f) => shrinkImage(f)));
+      const totalBytes = files.reduce((sum, f) => sum + f.size, 0) || 1;
+      let doneBytes = 0;
+      const imageUrls = [];
 
-      // First, get total bytes for all files
+      // Upload one at a time so the progress bar is meaningful and order is kept
       for (const file of files) {
-        totalBytes += file.size;
-      }
-
-      // Upload each file with resumable upload and track progress
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
         const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
-        const imageRef = ref(storage, `product-images/${uniqueSuffix}-${file.name}`);
-        const uploadTask = uploadBytesResumable(imageRef, file);
+        const imageRef = ref(storage, `product-images/${uniqueSuffix}-${file.name || "photo.jpg"}`);
+        const task = uploadBytesResumable(imageRef, file);
         await new Promise((resolve, reject) => {
-          uploadTask.on(
+          task.on(
             "state_changed",
-            (snapshot) => {
-              // Update progress for this file
-              const bytesTransferred = snapshot.bytesTransferred;
-              // Calculate total uploaded bytes so far
-              const otherUploaded = uploadResults.reduce((sum, r) => sum + (r.size || 0), 0);
-              setUploadProgress(
-                Math.min(1, (otherUploaded + bytesTransferred) / totalBytes)
-              );
-            },
-            (error) => reject(error),
-            async () => {
-              // On complete
-              const url = await getDownloadURL(uploadTask.snapshot.ref);
-              uploadResults[i] = { index: i, url, size: file.size };
-              resolve();
-            }
+            (snap) => setUploadProgress(Math.min(1, (doneBytes + snap.bytesTransferred) / totalBytes)),
+            reject,
+            resolve
           );
         });
+        doneBytes += file.size;
+        imageUrls.push(await getDownloadURL(task.snapshot.ref));
       }
 
-      // Sort and extract URLs
-      uploadResults = uploadResults.sort((a, b) => a.index - b.index);
-      const imageUrls = uploadResults.map((result) => result.url);
-      const thumbnailUrls = uploadResults.map((result) => result.thumbUrl || null);
-
-      // 2. Save product with images and thumbnails in correct order
       await addDoc(collection(db, "products"), {
-        name,
+        name: name.trim(),
         category,
         images: imageUrls,
-        thumbnailUrls,
-        description,
+        thumbnailUrls: imageUrls.map(() => null),
+        description: description.trim(),
         seasonal: isSeasonal,
         season: isSeasonal ? season : null,
         newUntil: isNew ? addMonths(new Date(), 6).toISOString() : null,
         createdAt: serverTimestamp(),
         addedBy: user.email,
-        approved: false
+        approved: false,
       });
 
-      setSubmitted(true);
-      setIsNew(false);
       setUploadProgress(1);
+      setSubmitted(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-      console.error("❌ Error submitting product:", err);
-      notify("Error adding product");
+      console.error("Error submitting product:", err);
+      notify("Sorry, the product couldn't be submitted. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  // Helper to get image URLs for lightbox
-  const imageUrls = imageInputs.filter(Boolean).map((file) => URL.createObjectURL(file));
+  const canSubmit = name.trim() && description.trim() && category && !loading;
+
+  let content;
+  if (!authReady) {
+    content = (
+      <div className="py-24 flex justify-center" role="status" aria-label="Loading">
+        <div className="w-8 h-8 rounded-full border-[3px] border-brand-100 border-t-brand-800 animate-spin" />
+      </div>
+    );
+  } else if (!user) {
+    content = (
+      <div className="card p-8 text-center max-w-md mx-auto mt-6">
+        <EmptyIcon icon={ShoppingBasket} />
+        <h1 className="font-display text-2xl font-semibold mb-2">Add a product</h1>
+        <p className="text-ink-muted mb-6">
+          Log in or create a free account to add Trader Joe's products for the community to review.
+        </p>
+        <Link to="/login" className="btn-primary h-11 px-6">Log in to add a product</Link>
+      </div>
+    );
+  } else if (submitted) {
+    content = (
+      <div className="card p-8 text-center max-w-md mx-auto mt-6">
+        <span className="mx-auto mb-3 w-12 h-12 rounded-full bg-green-50 text-green-700 flex items-center justify-center">
+          <CheckCircle2 className="w-7 h-7" />
+        </span>
+        <h1 className="font-display text-2xl font-semibold mb-2">Thanks for adding it!</h1>
+        <p className="text-ink-muted mb-6">
+          Your product was sent for review. It will appear on the site once it's approved.
+        </p>
+        <div className="flex flex-col sm:flex-row gap-2 justify-center">
+          <button onClick={resetForm} className="btn-primary h-11 px-6">Add another product</button>
+          <Link to="/" className="btn-secondary h-11 px-6">Back to home</Link>
+        </div>
+      </div>
+    );
+  } else {
+    content = (
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="mb-2">
+          <h1 className="page-title">Add a product</h1>
+          <p className="text-ink-muted mt-1">
+            Found something at Trader Joe's that isn't here yet? Add it and an admin will review it.
+          </p>
+        </div>
+
+        <FormSection title="Basics">
+          <Field label="Product name" htmlFor="product-name">
+            <input
+              id="product-name"
+              type="text"
+              placeholder="e.g. Everything but the Bagel Seasoning"
+              className="input"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoComplete="off"
+              required
+            />
+          </Field>
+
+          {matches.length > 0 && !dismissedMatches && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 p-3">
+              <p className="text-sm font-semibold text-amber-900">Is it one of these? It may already be on Rater Joe's.</p>
+              <ul className="mt-2 space-y-1.5">
+                {matches.map((p) => (
+                  <li key={p.id}>
+                    <Link
+                      to={`/products/${p.id}`}
+                      className="flex items-center gap-2.5 rounded-lg bg-white border border-amber-100 p-2 hover:border-amber-300 transition"
+                    >
+                      {p.thumbnailUrls?.[0] || p.images?.[0] || p.image ? (
+                        <img
+                          src={p.thumbnailUrls?.[0] || p.images?.[0] || p.image}
+                          alt=""
+                          className="w-10 h-10 rounded-lg object-cover bg-cream-100 shrink-0"
+                        />
+                      ) : (
+                        <span className="w-10 h-10 rounded-lg bg-cream-100 shrink-0" />
+                      )}
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-medium truncate">{p.name}</span>
+                        <span className="block text-xs text-ink-faint">{p.category}</span>
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-ink-faint shrink-0" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => setDismissedMatches(true)}
+                className="mt-2 text-sm font-semibold text-amber-900 hover:underline"
+              >
+                No, mine is different
+              </button>
+            </div>
+          )}
+
+          <Field label="Category" htmlFor="product-category">
+            <select
+              id="product-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="input"
+              required
+            >
+              <option value="" disabled>Choose a category…</option>
+              {categories.map((cat) => (
+                <option key={cat}>{cat}</option>
+              ))}
+            </select>
+          </Field>
+        </FormSection>
+
+        <FormSection title="Photos" hint="A clear photo of the package helps people recognize it in the store.">
+          <PhotoPicker files={photos} onChange={setPhotos} />
+        </FormSection>
+
+        <FormSection title="Description">
+          <Field label="What is it?" htmlFor="product-description" help="A sentence or two about the product.">
+            <textarea
+              id="product-description"
+              placeholder="e.g. A crunchy seasoning blend with sesame, garlic and sea salt."
+              className="input h-auto py-3 min-h-[100px] resize-y"
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              required
+            />
+          </Field>
+        </FormSection>
+
+        <FormSection title="Labels">
+          <Toggle
+            id="is-new"
+            checked={isNew}
+            onChange={setIsNew}
+            title="New at Trader Joe's"
+            description="Shows a New badge for 6 months."
+          />
+          <div className="border-t border-cream-100" />
+          <Toggle
+            id="is-seasonal"
+            checked={isSeasonal}
+            onChange={setIsSeasonal}
+            title="Seasonal or limited time"
+            description="Appears on the Seasonal page."
+          />
+          {isSeasonal && (
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Season">
+              {SEASONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  role="radio"
+                  aria-checked={season === s}
+                  onClick={() => setSeason(s)}
+                  className={`chip ${season === s ? "chip-active" : ""}`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+        </FormSection>
+
+        {loading ? (
+          <div className="card p-4" role="status">
+            <div className="flex items-center justify-between text-sm font-medium mb-2">
+              <span>Uploading…</span>
+              <span className="text-ink-muted">{Math.round(uploadProgress * 100)}%</span>
+            </div>
+            <div className="h-2 rounded-full bg-cream-100 overflow-hidden">
+              <div
+                className="h-full bg-brand-800 transition-all duration-300"
+                style={{ width: `${Math.round(uploadProgress * 100)}%` }}
+              />
+            </div>
+          </div>
+        ) : (
+          <button type="submit" disabled={!canSubmit} className="btn-primary w-full h-12 text-base">
+            Submit for review
+          </button>
+        )}
+      </form>
+    );
+  }
 
   return (
     <div className="page">
       <Navbar />
-
-      <main className="flex-grow">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center mt-10 space-y-2 text-gray-700">
-            <div className="w-8 h-8 rounded-full border-[3px] border-brand-100 border-t-brand-800 animate-spin" />
-            <p className="text-lg font-semibold">Uploading your item...</p>
-            <div className="w-full max-w-xs mt-4">
-              <div className="h-3 bg-gray-200 rounded-full overflow-hidden">
-                <div
-                  className="h-3 bg-green-500 transition-all duration-300"
-                  style={{ width: `${Math.round(uploadProgress * 100)}%` }}
-                ></div>
-              </div>
-              <div className="text-center text-sm text-gray-600 mt-1">
-                {Math.round(uploadProgress * 100)}%
-              </div>
-            </div>
-          </div>
-        ) : !user ? (
-          <div className="text-center mt-10 space-y-4">
-            <p className="text-red-600 font-medium text-lg">
-              You must be logged in to add a new item.
-            </p>
-            <div className="flex justify-center gap-4">
-              <Link
-                to="/"
-                className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
-              >
-                Home
-              </Link>
-              <Link
-                to="/login"
-                className="btn-primary"
-              >
-                Log In
-              </Link>
-              <Link
-                to="/login"
-                className="btn-primary"
-              >
-                Sign Up
-              </Link>
-            </div>
-          </div>
-        ) : submitted ? (
-          <div className="max-w-lg mx-auto mt-10 p-6 bg-white shadow rounded text-center">
-            <h2 className="text-2xl font-bold mb-4 text-green-700">
-              Product submitted for admin review!
-            </h2>
-            <button
-              onClick={() => {
-                setSubmitted(false);
-                setName("");
-                setCategory(isValidPrefill ? prefillCategory : categories[0]);
-                setImageInputs([null]);
-                setDescription("");
-                setIsSeasonal(false);
-                setSeason("Winter");
-                setSuggestedMatch(null);
-                setCheckingDuplicates(false);
-                setIsNew(false);
-              }}
-              className="btn-primary"
-            >
-              + Add Another Item
-            </button>
-          </div>
-        ) : (
-          <div className="max-w-lg mx-auto mt-10 p-6 bg-white shadow rounded">
-            <h2 className="text-2xl font-bold mb-4">Add a New Product</h2>
-
-            <form onSubmit={handleSubmit}>
-              {/* Only show suggestion area and reserve space if checking or suggestion exists */}
-              {(checkingDuplicates || suggestedMatch) && (
-                <div style={{ minHeight: '40px' }}>
-                  {checkingDuplicates && (
-                    <p className="text-sm text-gray-500 mb-2">
-                      Checking for similar items...
-                    </p>
-                  )}
-
-                  {suggestedMatch && (
-                    <div className="bg-yellow-100 border border-yellow-400 p-3 rounded text-sm mb-2">
-                      <p className="font-semibold mb-1">Did you mean this item?</p>
-                      <p>
-                        <strong>{suggestedMatch.name}</strong>
-                      </p>
-                      <p className="text-sm text-gray-600 mb-2">
-                        {suggestedMatch.description}
-                      </p>
-                      <div className="flex gap-4">
-                        <button
-                          type="button"
-                          className="px-3 py-1 bg-gray-300 hover:bg-gray-400 rounded"
-                          onClick={() => navigate(`/products/${suggestedMatch.id}`)}
-                        >
-                          Yes, that's it
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-primary btn-sm "
-                          onClick={() => setSuggestedMatch(null)}
-                        >
-                          No, continue adding
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <input
-                type="text"
-                placeholder="Product Name"
-                className="field mt-4"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="field mt-2"
-              >
-                {categories.map((cat) => (
-                  <option key={cat}>{cat}</option>
-                ))}
-              </select>
-
-              {imageInputs.map((file, index) => {
-                const isNextEmptyInput =
-                  index > 0 &&
-                  imageInputs[index] === null &&
-                  imageInputs[index - 1] !== null;
-
-                return (
-                  <div key={index} className="relative mt-2">
-                    {isNextEmptyInput && (
-                      <p className="text-sm font-medium text-gray-700 mb-1">
-                        Add another image?
-                      </p>
-                    )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      ref={(el) => (fileInputRefs.current[index] = el)}
-                      onChange={(e) =>
-                        handleImageChange(index, e.target.files[0])
-                      }
-                      className="field"
-                    />
-                    {file && (
-                      <div className="relative inline-block mt-2 mr-2">
-                        <img
-                          src={URL.createObjectURL(file)}
-                          alt={`Preview ${index + 1}`}
-                          className="w-24 h-24 object-cover rounded border cursor-pointer"
-                          onClick={() => {
-                            setLightboxIndex(imageInputs.filter(Boolean).indexOf(file));
-                            setLightboxOpen(true);
-                          }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCropIndex(index);
-                            setCropModalOpen(true);
-                          }}
-                          className="absolute bottom-[-10px] left-0 bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
-                          title="Crop"
-                        >
-                          <Crop className="w-3 h-3" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveImage(index)}
-                          className="absolute top-[-8px] right-[-8px] bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
-                        >
-                          <X className="w-3 h-3" aria-hidden="true" />
-                        </button>
-
-                        {/* Reorder buttons */}
-                        <div className="absolute bottom-[-10px] right-0 flex gap-1 text-xs">
-                          {index > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => moveImage(index, index - 1)}
-                              className="px-1 py-0.5 bg-gray-200 rounded hover:bg-gray-300"
-                            >
-                              <ArrowUp className="w-3 h-3" aria-hidden="true" />
-                            </button>
-                          )}
-                          {index < imageInputs.length - 2 && (
-                            <button
-                              type="button"
-                              onClick={() => moveImage(index, index + 1)}
-                              className="px-1 py-0.5 bg-gray-200 rounded hover:bg-gray-300"
-                            >
-                              <ArrowDown className="w-3 h-3" aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              <textarea
-                placeholder="Description"
-                className="field mt-2"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                required
-              />
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="seasonal"
-                  checked={isSeasonal}
-                  onChange={(e) => setIsSeasonal(e.target.checked)}
-                />
-                <label htmlFor="seasonal" className="text-sm">
-                  Limited/Seasonal?
-                </label>
-              </div>
-
-              {isSeasonal && (
-                <div className="flex items-center gap-2">
-                  <label htmlFor="season" className="text-sm font-medium">
-                    Season:
-                  </label>
-                  <select
-                    id="season"
-                    value={season}
-                    onChange={(e) => setSeason(e.target.value)}
-                    className="field flex-grow w-auto"
-                  >
-                    <option>Winter</option>
-                    <option>Spring</option>
-                    <option>Summer</option>
-                    <option>Fall</option>
-                  </select>
-                </div>
-              )}
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="new"
-                  checked={isNew}
-                  onChange={(e) => setIsNew(e.target.checked)}
-                />
-                <label htmlFor="new" className="text-sm">
-                  New Item?
-                </label>
-              </div>
-
-              <button
-                type="submit"
-                className="btn-primary disabled:opacity-50 mt-4"
-                disabled={loading}
-              >
-                {loading ? "Submitting..." : "Submit Product"}
-              </button>
-            </form>
-          </div>
-        )}
-      </main>
-
+      <main className="flex-grow w-full max-w-2xl mx-auto px-4 py-6 sm:py-10">{content}</main>
       <Footer />
-
-      {/* Lightbox for image previews */}
-      <Lightbox
-        open={lightboxOpen}
-        close={() => setLightboxOpen(false)}
-        index={lightboxIndex}
-        slides={imageUrls.map((src) => ({ src }))}
-        plugins={[Zoom]}
-        zoom={{ maxZoomPixelRatio: 4 }}
-      >
-        <p className="text-xs text-gray-500 mt-1 mb-2">Edit before previewing in lightbox.</p>
-      </Lightbox>
-
-      {/* Crop/Rotate Modal */}
-      {cropModalOpen && cropIndex !== null && imageInputs[cropIndex] && (
-        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50">
-          <div className="bg-white rounded shadow-lg p-4 relative w-full max-w-2xl h-[80vh] flex flex-col items-center justify-center mx-2">
-            <div className="relative w-full h-[50vh] max-h-[60vw] bg-gray-100 rounded">
-              <Cropper
-                src={URL.createObjectURL(imageInputs[cropIndex])}
-                style={{ height: '100%', width: '100%' }}
-                initialAspectRatio={NaN}
-                aspectRatio={undefined}
-                guides={true}
-                viewMode={1}
-                dragMode="move"
-                background={false}
-                responsive={true}
-                autoCropArea={0.5}
-                checkOrientation={false}
-                onInitialized={setCropperInstance}
-              />
-            </div>
-            <div className="flex gap-2 mt-4 justify-end w-full">
-              <button
-                type="button"
-                className="px-3 py-1 bg-gray-200 rounded hover:bg-gray-300"
-                title="Rotate Left"
-                onClick={() => cropperInstance && cropperInstance.rotate(-90)}
-              >
-                ⟲
-              </button>
-              <button
-                type="button"
-                className="px-3 py-1 bg-gray-200 rounded hover:bg-gray-300"
-                title="Rotate Right"
-                onClick={() => cropperInstance && cropperInstance.rotate(90)}
-              >
-                ⟳
-              </button>
-              <button
-                type="button"
-                className="px-3 py-1 bg-gray-300 rounded hover:bg-gray-400"
-                onClick={() => setCropModalOpen(false)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn-primary btn-sm "
-                onClick={async () => {
-                  if (cropperInstance) {
-                    const canvas = cropperInstance.getCroppedCanvas();
-                    canvas.toBlob((blob) => {
-                      const croppedFile = new File([blob], imageInputs[cropIndex].name, { type: imageInputs[cropIndex].type });
-                      const updated = [...imageInputs];
-                      updated[cropIndex] = croppedFile;
-                      setImageInputs(updated);
-                      setCropModalOpen(false);
-                    }, imageInputs[cropIndex].type);
-                  }
-                }}
-              >
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
