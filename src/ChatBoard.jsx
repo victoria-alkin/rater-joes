@@ -1,5 +1,14 @@
 import { useState, useEffect, useRef } from "react";
-import { X } from "lucide-react";
+import {
+  X,
+  Heart,
+  MessageCircle,
+  ImagePlus,
+  Tag,
+  Send,
+  Trash2,
+  ChevronDown,
+} from "lucide-react";
 import {
   collection,
   addDoc,
@@ -11,15 +20,8 @@ import {
   deleteDoc,
   getDocs,
   setDoc,
-  documentId,
-  where,
 } from "firebase/firestore";
-import {
-  ref,
-  uploadBytes,
-  getDownloadURL,
-  deleteObject
-} from "firebase/storage";
+import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
 import Navbar from "./Navbar";
@@ -29,8 +31,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
-import LikePopover from "./LikePopover";
+import EmptyIcon from "./EmptyIcon";
 
+// How many of the newest comments to show before "View all"
+const COMMENT_PREVIEW = 2;
 
 function formatTimestamp(timestamp) {
   if (!timestamp) return "";
@@ -43,23 +47,27 @@ function formatTimestamp(timestamp) {
   const days = Math.floor(diffMs / 86400000);
 
   if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
+  if (minutes < 60) return `${minutes}m`;
+  if (hours < 24) return `${hours}h`;
+  if (days < 7) return `${days}d`;
 
-  return date.toLocaleDateString();
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function renderPostText(text, taggedProducts) {
-  // Regex to match [Product Name]
-  return text.split(/(\[[^\]]+\])/g).map((part, i) => {
+  // Turn [Product Name] into a link when it matches a tagged product
+  return (text || "").split(/(\[[^\]]+\])/g).map((part, i) => {
     const match = part.match(/^\[(.+)\]$/);
     if (match) {
       const name = match[1];
-      const product = (taggedProducts || []).find(p => p.name === name);
+      const product = (taggedProducts || []).find((p) => p.name === name);
       if (product) {
         return (
-          <Link key={i} to={`/products/${product.id}`} className="text-blue-700 underline">
+          <Link
+            key={i}
+            to={`/products/${product.id}`}
+            className="font-semibold text-brand-800 hover:underline"
+          >
             {product.name}
           </Link>
         );
@@ -69,18 +77,108 @@ function renderPostText(text, taggedProducts) {
   });
 }
 
+function Avatar({ name, size = "w-10 h-10 text-sm" }) {
+  return (
+    <span
+      className={`${size} shrink-0 rounded-full bg-brand-50 text-brand-800 font-semibold flex items-center justify-center`}
+      aria-hidden="true"
+    >
+      {(name || "?").charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+function likedByText(names) {
+  if (!names.length) return "";
+  if (names.length === 1) return `Liked by ${names[0]}`;
+  if (names.length === 2) return `Liked by ${names[0]} and ${names[1]}`;
+  return `Liked by ${names[0]}, ${names[1]} and ${names.length - 2} other${names.length - 2 === 1 ? "" : "s"}`;
+}
+
+/** Search-as-you-type product picker used by the post and comment composers. */
+function ProductTagPicker({ products, excludeIds, value, onChange, onPick, autoFocus }) {
+  const q = value.trim().toLowerCase();
+  const matches = q
+    ? products
+        .filter((p) => p.name?.toLowerCase().includes(q) && !excludeIds.includes(p.id))
+        .slice(0, 8)
+    : [];
+  return (
+    <div className="relative">
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Search products to tag…"
+        className="input h-10 text-sm"
+        autoFocus={autoFocus}
+      />
+      {q && (
+        <div className="absolute z-20 mt-1 w-full card p-1 max-h-60 overflow-y-auto">
+          {matches.length === 0 ? (
+            <div className="px-3 py-2 text-sm text-ink-faint">No products found</div>
+          ) : (
+            matches.map((product) => (
+              <button
+                key={product.id}
+                type="button"
+                className="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-cream-100"
+                onClick={() => onPick(product)}
+              >
+                {product.name}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TagChips({ products, onRemove }) {
+  if (!products.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {products.map((product) => (
+        <span
+          key={product.id}
+          className="inline-flex items-center gap-1 h-7 pl-2.5 pr-1 rounded-full bg-brand-50 text-brand-800 text-xs font-medium"
+        >
+          {product.name}
+          <button
+            type="button"
+            className="w-5 h-5 rounded-full flex items-center justify-center hover:bg-brand-100"
+            onClick={() => onRemove(product.id)}
+            aria-label={`Remove ${product.name}`}
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export default function ChatBoard() {
   const { user, userProfile } = useAuth();
   const isAdmin = userProfile?.isAdmin ?? false;
+  const myName = userProfile?.nickname || null;
+
   const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [newPostText, setNewPostText] = useState("");
   const [newPostImages, setNewPostImages] = useState([null]);
+  const [posting, setPosting] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [showPostTagger, setShowPostTagger] = useState(false);
   const [comments, setComments] = useState({});
   const [likes, setLikes] = useState({});
   const [commentLikes, setCommentLikes] = useState({});
   const [commentInputs, setCommentInputs] = useState({});
   const [commentImages, setCommentImages] = useState({});
   const [expandedPosts, setExpandedPosts] = useState({});
+  const [commentTaggerOpen, setCommentTaggerOpen] = useState({});
   const [highlightedPostId, setHighlightedPostId] = useState(null);
   const [searchParams] = useSearchParams();
   const postRefs = useRef({});
@@ -90,80 +188,50 @@ export default function ChatBoard() {
   const [likerNicknames, setLikerNicknames] = useState({});
   const [commentLikerNicknames, setCommentLikerNicknames] = useState({});
   const [products, setProducts] = useState([]);
-  const [newPostProductIds, setNewPostProductIds] = useState([]);
   const [productSearch, setProductSearch] = useState("");
   const [taggedProducts, setTaggedProducts] = useState([]);
   const [commentTaggedProducts, setCommentTaggedProducts] = useState({});
   const [commentProductSearch, setCommentProductSearch] = useState({});
-  const userCacheRef = useRef(new Map());
 
-  const fetchNicknames = async (userIds) => {
-    const unique = [...new Set(userIds.filter(Boolean))];
-    const missing = unique.filter((uid) => !userCacheRef.current.has(uid));
-    for (let i = 0; i < missing.length; i += 30) {
-      const chunk = missing.slice(i, i + 30);
-      const snap = await getDocs(
-        query(collection(db, "users"), where(documentId(), "in", chunk))
-      );
-      const found = new Set();
-      snap.forEach((d) => {
-        const data = d.data();
-        userCacheRef.current.set(d.id, data.nickname || data.email || "Anonymous");
-        found.add(d.id);
-      });
-      chunk.forEach((uid) => {
-        if (!found.has(uid)) userCacheRef.current.set(uid, "Anonymous");
-      });
-    }
-    return userCacheRef.current;
-  };
+  // Display name for a post/comment/like. Names are stored on the document when
+  // it is written (other users' profiles aren't readable under our rules).
+  const nameFor = (item) =>
+    item?.nickname || (user && item?.userId === user.uid ? myName : null) || "Anonymous";
 
   useEffect(() => {
     const param = searchParams.get("post");
-    if (param) {
-      setHighlightedPostId(param);
-    }
+    if (param) setHighlightedPostId(param);
   }, [searchParams]);
-
 
   useEffect(() => {
     const q = query(collection(db, "chat_posts"), orderBy("createdAt", "desc"));
-    const unsubscribe = onSnapshot(q, async (snapshot) => {
-      const raw = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-      const cache = await fetchNicknames(raw.map((p) => p.userId));
-      const list = raw.map((p) => ({
-        ...p,
-        nickname: cache.get(p.userId) || "Anonymous",
-      }));
-      setPosts(list);
-
-      const initialExpanded = {};
-      list.forEach((post) => {
-        initialExpanded[post.id] = true;
-      });
-      setExpandedPosts(initialExpanded);
-    });
-
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        setPosts(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setLoading(false);
+        setLoadError(false);
+      },
+      (err) => {
+        console.error("Failed to load chat posts:", err);
+        setLoading(false);
+        setLoadError(true);
+      }
+    );
     return () => unsubscribe();
   }, []);
 
   useEffect(() => {
     if (highlightedPostId && postRefs.current[highlightedPostId]) {
+      // Make sure the linked post's comments are visible
+      setExpandedPosts((prev) => ({ ...prev, [highlightedPostId]: true }));
       const timeout = setTimeout(() => {
-        postRefs.current[highlightedPostId]?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
-  
-        // Fade the highlight after 3 seconds
-        setTimeout(() => {
-          setHighlightedPostId(null);
-        }, 3000);
+        postRefs.current[highlightedPostId]?.scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => setHighlightedPostId(null), 3000);
       }, 90);
-  
       return () => clearTimeout(timeout);
     }
-  }, [highlightedPostId, posts]);  
+  }, [highlightedPostId, posts]);
 
   useEffect(() => {
     const unsubscribers = [];
@@ -173,157 +241,143 @@ export default function ChatBoard() {
         collection(db, "chat_posts", post.id, "comments"),
         orderBy("createdAt", "asc")
       );
+      unsubscribers.push(
+        onSnapshot(commentQuery, (snapshot) => {
+          setComments((prev) => ({
+            ...prev,
+            [post.id]: snapshot.docs.map((d) => ({ id: d.id, ...d.data() })),
+          }));
+        })
+      );
 
-      const unsubComments = onSnapshot(commentQuery, async (snapshot) => {
-        const raw = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-        const cache = await fetchNicknames(raw.map((c) => c.userId));
-        const commentList = raw.map((c) => ({
-          ...c,
-          nickname: cache.get(c.userId) || "Anonymous",
-        }));
-        setComments((prev) => ({ ...prev, [post.id]: commentList }));
-      });
-      unsubscribers.push(unsubComments);
-
-      const likesRef = collection(db, "chat_posts", post.id, "likes");
-      const unsubLikes = onSnapshot(likesRef, (snapshot) => {
-        setLikes((prev) => ({
-          ...prev,
-          [post.id]: snapshot.docs.map((d) => d.id),
-        }));
-      });
-      unsubscribers.push(unsubLikes);
+      unsubscribers.push(
+        onSnapshot(collection(db, "chat_posts", post.id, "likes"), (snapshot) => {
+          setLikes((prev) => ({ ...prev, [post.id]: snapshot.docs.map((d) => d.id) }));
+          const names = {};
+          snapshot.docs.forEach((d) => {
+            if (d.data().nickname) names[d.id] = d.data().nickname;
+          });
+          setLikerNicknames((prev) => ({ ...prev, ...names }));
+        })
+      );
     });
 
-    return () => {
-      unsubscribers.forEach((u) => u());
-    };
+    return () => unsubscribers.forEach((u) => u());
   }, [posts]);
 
-  // Set up comment likes listeners
+  // Comment like listeners
   useEffect(() => {
     const unsubscribers = [];
-    
     Object.entries(comments).forEach(([postId, commentList]) => {
       commentList.forEach((comment) => {
         const commentLikesRef = collection(db, "chat_posts", postId, "comments", comment.id, "likes");
-        const unsubscribe = onSnapshot(commentLikesRef, (snapshot) => {
-          setCommentLikes((prev) => ({
-            ...prev,
-            [`${postId}-${comment.id}`]: snapshot.docs.map((doc) => doc.id)
-          }));
-        });
-        unsubscribers.push(unsubscribe);
+        unsubscribers.push(
+          onSnapshot(commentLikesRef, (snapshot) => {
+            setCommentLikes((prev) => ({
+              ...prev,
+              [`${postId}-${comment.id}`]: snapshot.docs.map((d) => d.id),
+            }));
+            const names = {};
+            snapshot.docs.forEach((d) => {
+              if (d.data().nickname) names[d.id] = d.data().nickname;
+            });
+            setCommentLikerNicknames((prev) => ({ ...prev, ...names }));
+          })
+        );
       });
     });
-
-    return () => {
-      unsubscribers.forEach(unsubscribe => unsubscribe());
-    };
+    return () => unsubscribers.forEach((u) => u());
   }, [comments]);
 
   useEffect(() => {
-    if (Object.keys(likes).length === 0) return;
-    let cancelled = false;
-    const allLikerIds = new Set();
-    Object.values(likes).forEach((ids) => ids && ids.forEach((id) => allLikerIds.add(id)));
-    fetchNicknames([...allLikerIds]).then((cache) => {
-      if (cancelled) return;
-      const map = {};
-      allLikerIds.forEach((uid) => {
-        map[uid] = cache.get(uid) || "Anonymous";
-      });
-      setLikerNicknames(map);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [likes]);
-
-  useEffect(() => {
-    if (Object.keys(commentLikes).length === 0) return;
-    let cancelled = false;
-    const allCommentLikerIds = new Set();
-    Object.values(commentLikes).forEach((ids) => ids && ids.forEach((id) => allCommentLikerIds.add(id)));
-    fetchNicknames([...allCommentLikerIds]).then((cache) => {
-      if (cancelled) return;
-      const map = {};
-      allCommentLikerIds.forEach((uid) => {
-        map[uid] = cache.get(uid) || "Anonymous";
-      });
-      setCommentLikerNicknames(map);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [commentLikes]);
-
-  useEffect(() => {
-    // Fetch products for tagging
     const fetchProducts = async () => {
       const snap = await getDocs(collection(db, "products"));
-      setProducts(snap.docs.map(doc => ({ id: doc.id, name: doc.data().name })));
+      setProducts(snap.docs.map((d) => ({ id: d.id, name: d.data().name })));
     };
     fetchProducts();
   }, []);
 
-  // Add product tag to the list
+  const likerName = (uid, map) =>
+    map[uid] || (user && uid === user.uid ? myName : null) || "Anonymous";
+
+  // ── Post composer ──
   const addProductTag = (product) => {
-    if (!taggedProducts.find(p => p.id === product.id)) {
+    if (!taggedProducts.find((p) => p.id === product.id)) {
       setTaggedProducts([...taggedProducts, product]);
-      setNewPostText(prev => prev + ` [${product.name}]`);
+      setNewPostText((prev) => `${prev}${prev && !prev.endsWith(" ") ? " " : ""}[${product.name}]`);
     }
     setProductSearch("");
+    setShowPostTagger(false);
   };
 
-  // Remove product tag from the list
   const removeProductTag = (productId) => {
-    const product = taggedProducts.find(p => p.id === productId);
+    const product = taggedProducts.find((p) => p.id === productId);
     if (product) {
-      setTaggedProducts(taggedProducts.filter(p => p.id !== productId));
-      setNewPostText(prev => prev.replace(` [${product.name}]`, ''));
+      setTaggedProducts(taggedProducts.filter((p) => p.id !== productId));
+      setNewPostText((prev) => prev.replace(` [${product.name}]`, "").replace(`[${product.name}]`, ""));
     }
   };
-
-
 
   const handleNewPost = async (e) => {
     e.preventDefault();
+    if (posting) return;
     if (!newPostText.trim() && newPostImages.every((img) => !img)) return;
-  
-    const imageUrls = [];
-  
-    const uploadPromises = newPostImages
-      .filter(Boolean)
-      .map(async (file) => {
-        const imageRef = ref(await getStorage(), `chat-images/${Date.now()}-${file.name}`);
-        await uploadBytes(imageRef, file);
-        const url = await getDownloadURL(imageRef);
-        imageUrls.push(url);
-      });
-  
-    await Promise.all(uploadPromises);
-  
-    await addDoc(collection(db, "chat_posts"), {
-      text: newPostText,
-      images: imageUrls,
-      productIds: taggedProducts.map(p => p.id),
-      taggedProducts: taggedProducts.map(p => ({ id: p.id, name: p.name })),
-      createdAt: serverTimestamp(),
-      userEmail: user.email,
-      userId: user.uid,
-    });
-  
-    setNewPostText("");
-    setTaggedProducts([]);
-    setNewPostImages([null]);
-    setProductSearch("");
-  };  
+    setPosting(true);
 
+    try {
+      const imageUrls = [];
+      await Promise.all(
+        newPostImages.filter(Boolean).map(async (file) => {
+          const imageRef = ref(await getStorage(), `chat-images/${Date.now()}-${file.name}`);
+          await uploadBytes(imageRef, file);
+          imageUrls.push(await getDownloadURL(imageRef));
+        })
+      );
+
+      await addDoc(collection(db, "chat_posts"), {
+        text: newPostText,
+        images: imageUrls,
+        productIds: taggedProducts.map((p) => p.id),
+        taggedProducts: taggedProducts.map((p) => ({ id: p.id, name: p.name })),
+        createdAt: serverTimestamp(),
+        userEmail: user.email,
+        userId: user.uid,
+        nickname: myName,
+      });
+
+      setNewPostText("");
+      setTaggedProducts([]);
+      setNewPostImages([null]);
+      setProductSearch("");
+      setShowPostTagger(false);
+      setComposerOpen(false);
+    } catch (err) {
+      console.error("Failed to post:", err);
+      alert("Sorry, your post couldn't be published. Please try again.");
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const handlePostImageChange = (index, file) => {
+    const updated = [...newPostImages];
+    updated[index] = file;
+    if (updated.every((f) => f !== null)) updated.push(null);
+    setNewPostImages(updated);
+  };
+
+  const handleRemovePostImage = (index) => {
+    const updated = [...newPostImages];
+    updated.splice(index, 1);
+    if (updated.length === 0 || updated.every((f) => f !== null)) updated.push(null);
+    setNewPostImages(updated);
+  };
+
+  // ── Comments ──
   const handleNewComment = async (postId) => {
     const text = commentInputs[postId];
     const image = commentImages[postId];
-    const taggedProducts = commentTaggedProducts[postId] || [];
+    const tagged = commentTaggedProducts[postId] || [];
     if (!text?.trim() && !image) return;
 
     let imageUrl = "";
@@ -336,83 +390,100 @@ export default function ChatBoard() {
     await addDoc(collection(db, "chat_posts", postId, "comments"), {
       text,
       image: imageUrl,
-      productIds: taggedProducts.map(p => p.id),
-      taggedProducts: taggedProducts.map(p => ({ id: p.id, name: p.name })),
+      productIds: tagged.map((p) => p.id),
+      taggedProducts: tagged.map((p) => ({ id: p.id, name: p.name })),
       createdAt: serverTimestamp(),
       userEmail: user.email,
       userId: user.uid,
+      nickname: myName,
     });
 
     setCommentInputs((prev) => ({ ...prev, [postId]: "" }));
     setCommentImages((prev) => ({ ...prev, [postId]: null }));
     setCommentTaggedProducts((prev) => ({ ...prev, [postId]: [] }));
     setCommentProductSearch((prev) => ({ ...prev, [postId]: "" }));
+    setCommentTaggerOpen((prev) => ({ ...prev, [postId]: false }));
+    setExpandedPosts((prev) => ({ ...prev, [postId]: true }));
   };
 
+  function addCommentProductTag(postId, product) {
+    setCommentTaggedProducts((prev) => ({ ...prev, [postId]: [...(prev[postId] || []), product] }));
+    setCommentInputs((prev) => {
+      const cur = prev[postId] || "";
+      return { ...prev, [postId]: `${cur}${cur && !cur.endsWith(" ") ? " " : ""}[${product.name}]` };
+    });
+    setCommentProductSearch((prev) => ({ ...prev, [postId]: "" }));
+    setCommentTaggerOpen((prev) => ({ ...prev, [postId]: false }));
+  }
+
+  function removeCommentProductTag(postId, productId) {
+    const product = (commentTaggedProducts[postId] || []).find((p) => p.id === productId);
+    setCommentTaggedProducts((prev) => ({
+      ...prev,
+      [postId]: (prev[postId] || []).filter((p) => p.id !== productId),
+    }));
+    if (product) {
+      setCommentInputs((prev) => ({
+        ...prev,
+        [postId]: (prev[postId] || "").replace(` [${product.name}]`, "").replace(`[${product.name}]`, ""),
+      }));
+    }
+  }
+
+  // ── Likes ──
   const toggleLike = async (postId) => {
     if (!user) return;
     const likeRef = doc(db, "chat_posts", postId, "likes", user.uid);
-    const userHasLiked = likes[postId]?.includes(user.uid);
-
-    if (userHasLiked) {
+    if (likes[postId]?.includes(user.uid)) {
       await deleteDoc(likeRef);
     } else {
-      await setDoc(likeRef, { likedAt: serverTimestamp() });
+      await setDoc(likeRef, { likedAt: serverTimestamp(), nickname: myName });
     }
   };
 
   const toggleCommentLike = async (postId, commentId) => {
     if (!user) return;
-    
     try {
       const likeRef = doc(db, "chat_posts", postId, "comments", commentId, "likes", user.uid);
-      const userHasLiked = commentLikes[`${postId}-${commentId}`]?.includes(user.uid);
-
-      if (userHasLiked) {
+      if (commentLikes[`${postId}-${commentId}`]?.includes(user.uid)) {
         await deleteDoc(likeRef);
       } else {
-        await setDoc(likeRef, { likedAt: serverTimestamp() });
+        await setDoc(likeRef, { likedAt: serverTimestamp(), nickname: myName });
       }
     } catch (error) {
       console.error("Error toggling comment like:", error);
     }
   };
 
+  // ── Deleting ──
   const deletePost = async (postId, imageUrls = []) => {
     if (!window.confirm("Are you sure you want to delete this post?")) return;
-  
     try {
       const commentsSnapshot = await getDocs(collection(db, "chat_posts", postId, "comments"));
       for (const docSnap of commentsSnapshot.docs) {
         const data = docSnap.data();
         if (data.image) {
-          const imageRef = ref(await getStorage(), data.image);
-          await deleteObject(imageRef).catch(() => {});
+          await deleteObject(ref(await getStorage(), data.image)).catch(() => {});
         }
         await deleteDoc(docSnap.ref);
       }
-  
-      // 🔁 Delete all images in the post
       if (Array.isArray(imageUrls)) {
         for (const url of imageUrls) {
-          const imageRef = ref(await getStorage(), url);
-          await deleteObject(imageRef).catch(() => {});
+          await deleteObject(ref(await getStorage(), url)).catch(() => {});
         }
       }
-  
       await deleteDoc(doc(db, "chat_posts", postId));
     } catch (err) {
       console.error("Error deleting post:", err);
       alert("Failed to delete post.");
     }
-  };  
+  };
 
   const deleteComment = async (postId, commentId, imageUrl) => {
     if (!window.confirm("Are you sure you want to delete this comment?")) return;
     try {
       if (imageUrl) {
-        const imageRef = ref(await getStorage(), imageUrl);
-        await deleteObject(imageRef).catch(() => {});
+        await deleteObject(ref(await getStorage(), imageUrl)).catch(() => {});
       }
       await deleteDoc(doc(db, "chat_posts", postId, "comments", commentId));
     } catch (err) {
@@ -421,384 +492,398 @@ export default function ChatBoard() {
     }
   };
 
-  const toggleComments = (postId) => {
-    setExpandedPosts((prev) => ({
-      ...prev,
-      [postId]: !prev[postId],
-    }));
+  const tagsFor = (item) =>
+    item.taggedProducts && item.taggedProducts.length > 0
+      ? item.taggedProducts
+      : (item.productIds || [])
+          .map((pid) => products.find((p) => p.id === pid))
+          .filter(Boolean)
+          .map((p) => ({ id: p.id, name: p.name }));
+
+  const openLightbox = (images, index) => {
+    setLightboxImages(images.map((src) => ({ src })));
+    setLightboxIndex(index);
+    setLightboxOpen(true);
   };
 
-  const handlePostImageChange = (index, file) => {
-    const updated = [...newPostImages];
-    updated[index] = file;
-    setNewPostImages(updated);
-  
-    if (updated.every((f) => f !== null)) {
-      setNewPostImages([...updated, null]);
-    }
-  };
-  
-  const handleRemovePostImage = (index) => {
-    const updated = [...newPostImages];
-    updated.splice(index, 1);
-  
-    if (updated.length === 0 || updated.every((f) => f !== null)) {
-      updated.push(null);
-    }
-  
-    setNewPostImages(updated);
-  };  
-
-  function addCommentProductTag(postId, product) {
-    setCommentTaggedProducts(prev => ({
-      ...prev,
-      [postId]: [...(prev[postId] || []), product]
-    }));
-    setCommentInputs(prev => ({
-      ...prev,
-      [postId]: (prev[postId] || "") + ` [${product.name}]`
-    }));
-    setCommentProductSearch(prev => ({ ...prev, [postId]: "" }));
-  }
-
-  function removeCommentProductTag(postId, productId) {
-    setCommentTaggedProducts(prev => ({
-      ...prev,
-      [postId]: (prev[postId] || []).filter(p => p.id !== productId)
-    }));
-    // Optionally remove from text as well
-    // (not strictly necessary, but can be added for UX)
-  }
+  const pendingImages = newPostImages.filter(Boolean);
+  const canPost = newPostText.trim() || pendingImages.length > 0;
 
   return (
-    <div className="page overflow-x-hidden">
+    <div className="page">
       <Navbar />
-      <main className="flex-grow max-w-3xl mx-auto px-4 py-10">
+      <main className="flex-grow w-full max-w-2xl mx-auto px-4 pt-4 sm:pt-8 pb-6">
+        {/* Header */}
         <img
           src={chatboardImg}
-          className="w-full max-h-64 object-cover rounded shadow mb-6"
-          alt="Chat board header"
+          alt="Chat board"
+          className="w-full h-auto rounded-2xl"
+          fetchpriority="high"
         />
+        <p className="text-center text-ink-muted text-sm sm:text-base mt-3 mb-5">
+          Share finds, ask questions and swap tips with other Trader Joe's fans.
+        </p>
 
+        {/* Composer */}
         {user ? (
-          <form onSubmit={handleNewPost} className="mb-6 space-y-2">
-            <div className="field mb-2">
-              {/* Product Tagging Autocomplete */}
-              {products.length > 0 && (
-                <div className="mb-2">
-                  <label className="block text-xs font-medium mb-1 text-gray-500">Tag products (optional):</label>
-                  <input
-                    type="text"
-                    value={productSearch}
-                    onChange={e => setProductSearch(e.target.value)}
-                    placeholder="Search products..."
-                    className="field text-sm"
-                  />
-                  {productSearch && (
-                    <div className="max-h-40 overflow-y-auto border rounded bg-white shadow z-10 relative">
-                      {products
-                        .filter(p =>
-                          p.name.toLowerCase().includes(productSearch.toLowerCase()) &&
-                          !taggedProducts.find(tp => tp.id === p.id)
-                        )
-                        .slice(0, 10)
-                        .map(product => (
-                          <div
-                            key={product.id}
-                            className="px-2 py-1 cursor-pointer hover:bg-blue-100 text-sm"
-                            onClick={() => addProductTag(product)}
-                          >
-                            {product.name}
-                          </div>
-                        ))}
-                      {products.filter(p => p.name.toLowerCase().includes(productSearch.toLowerCase()) && !taggedProducts.find(tp => tp.id === p.id)).length === 0 && (
-                        <div className="px-2 py-1 text-gray-400 text-xs">No products found</div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-              
-              {/* Product Tag Chips */}
-              {taggedProducts.length > 0 && (
-                <div className="mb-2 flex flex-wrap gap-1">
-                  {taggedProducts.map(product => (
-                    <span
-                      key={product.id}
-                      className="inline-flex items-center bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs"
-                    >
-                      {product.name}
-                      <button
-                        type="button"
-                        className="ml-1 text-blue-800 hover:text-red-600"
-                        onClick={() => removeProductTag(product.id)}
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-              
-              {/* Textarea for post content */}
-              <textarea
-                value={newPostText}
-                onChange={(e) => setNewPostText(e.target.value)}
-                placeholder="Write a new post..."
-                className="field min-h-[60px]"
-                spellCheck
-              />
+          <form onSubmit={handleNewPost} className="card p-3 sm:p-4 mb-5">
+            <div className="flex gap-3">
+              <Avatar name={myName || user.email} />
+              <div className="flex-1 min-w-0">
+                <textarea
+                  value={newPostText}
+                  onChange={(e) => setNewPostText(e.target.value)}
+                  onFocus={() => setComposerOpen(true)}
+                  placeholder="Share a find or ask a question…"
+                  rows={composerOpen ? 3 : 1}
+                  className="w-full resize-none bg-transparent border-0 p-0 pt-2 text-[15px] placeholder:text-ink-faint focus:outline-none focus:ring-0"
+                  spellCheck
+                />
+              </div>
             </div>
-            {newPostImages.map((file, index) => {
-              const isNextEmptyInput =
-                index > 0 && newPostImages[index] === null && newPostImages[index - 1] !== null;
 
-              return (
-                <div key={index} className="relative mt-2">
-                  {isNextEmptyInput && (
-                    <p className="text-sm font-medium text-gray-700 mb-1">
-                      Add another image?
-                    </p>
-                  )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => handlePostImageChange(index, e.target.files[0])}
-                    className="field max-w-xs"
+            {composerOpen && (
+              <div className="mt-3 space-y-3 animate-fade-in">
+                <TagChips products={taggedProducts} onRemove={removeProductTag} />
+
+                {showPostTagger && (
+                  <ProductTagPicker
+                    products={products}
+                    excludeIds={taggedProducts.map((p) => p.id)}
+                    value={productSearch}
+                    onChange={setProductSearch}
+                    onPick={addProductTag}
+                    autoFocus
                   />
-                  {file && (
-                    <div className="relative inline-block mt-2">
-                      <img
-                        src={URL.createObjectURL(file)}
-                        alt={`Preview ${index + 1}`}
-                        className="w-24 h-24 object-cover rounded border"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleRemovePostImage(index)}
-                        className="absolute top-[-8px] right-[-8px] bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
-                      >
-                        <X className="w-3 h-3" aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
+                )}
+
+                {pendingImages.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {newPostImages.map(
+                      (file, index) =>
+                        file && (
+                          <div key={index} className="relative">
+                            <img
+                              src={URL.createObjectURL(file)}
+                              alt={`Photo ${index + 1}`}
+                              className="w-20 h-20 object-cover rounded-xl border border-cream-200"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePostImage(index)}
+                              className="absolute -top-2 -right-2 bg-ink text-white rounded-full w-6 h-6 flex items-center justify-center shadow"
+                              aria-label="Remove photo"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center gap-1 pt-2 border-t border-cream-100">
+                  <button
+                    type="button"
+                    onClick={() => setShowPostTagger((s) => !s)}
+                    className={`btn-ghost btn-sm h-9 ${showPostTagger ? "bg-brand-50" : ""}`}
+                  >
+                    <Tag className="w-4 h-4" /> Tag product
+                  </button>
+                  <label className="btn-ghost btn-sm h-9 cursor-pointer">
+                    <ImagePlus className="w-4 h-4" /> Photo
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const file = e.target.files[0];
+                        if (file) handlePostImageChange(newPostImages.length - 1, file);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  <button type="submit" disabled={!canPost || posting} className="btn-primary h-9 ml-auto px-5">
+                    {posting ? "Posting…" : "Post"}
+                  </button>
                 </div>
-              );
-            })}
-            <button
-              type="submit"
-              className="btn-primary"
-            >
-              Post
-            </button>
+              </div>
+            )}
           </form>
         ) : (
-          <p className="mb-6 text-red-500">
-            Please{" "}
-            <Link
-              to="/login"
-              className="text-red-600 underline hover:text-blue-800"
-            >
-              log in
-            </Link>{" "}
-            to post.
-          </p>
+          <div className="card p-4 mb-5 flex items-center justify-between gap-3">
+            <span className="text-sm text-ink-muted">Join the conversation.</span>
+            <Link to="/login" className="btn-primary h-9">Log in to post</Link>
+          </div>
         )}
 
-        {posts.map((post) => (
-          <div
-            key={post.id}
-            ref={(el) => (postRefs.current[post.id] = el)}
-            className={`
-              mb-8 border rounded p-4 bg-white shadow transition
-              ${highlightedPostId === post.id ? "ring-2 ring-rose-500 animate-pulse-once" : ""}
-            `}
-          >
-            <p className="text-sm text-gray-800 mb-1">
-              {renderPostText(
-                post.text,
-                post.taggedProducts && post.taggedProducts.length > 0
-                  ? post.taggedProducts
-                  : (post.productIds || []).map(pid => {
-                      const product = products.find(p => p.id === pid);
-                      return product ? { id: product.id, name: product.name } : null;
-                    }).filter(Boolean)
-              )}
-            </p>
-            {post.images?.length > 0 &&
-              post.images.map((url, index) => (
-                <img
-                  key={index}
-                  src={url}
-                  alt={`Post image ${index + 1}`}
-                  onClick={() => {
-                    setLightboxImages(post.images.map((url) => ({ src: url })));
-                    setLightboxIndex(index);
-                    setLightboxOpen(true);
-                  }}
-                  className="w-full max-w-full sm:max-w-sm mb-2 rounded cursor-pointer hover:opacity-90 transition"
-                />
-            ))}
-            <div className="flex justify-between items-center mb-1 text-xs text-gray-500">
-              <p>
-                by {post.nickname} • {formatTimestamp(post.createdAt)}
-              </p>
-              <LikePopover
-                likers={(likes[post.id] || []).map((uid) => likerNicknames[uid] || "Anonymous")}
-                onClick={() => toggleLike(post.id)}
-              />
-            </div>
-
-            {(isAdmin || user?.uid === post.userId) && (
-              <button
-                onClick={() => deletePost(post.id, post.images)}
-                className="text-red-500 text-sm mb-2 hover:underline"
-              >
-                Delete Post
-              </button>
-            )}
-
-            <button
-              onClick={() => toggleComments(post.id)}
-              className="text-blue-600 text-sm mb-2 hover:underline block"
-            >
-              {expandedPosts[post.id]
-                ? "Hide Comments"
-                : `Show Comments (${(comments[post.id] || []).length})`}
-            </button>
-
-            <div
-              className={`transition-all duration-300 ease-in-out ${
-                expandedPosts[post.id] ? "max-h-[1000px] opacity-100" : "max-h-0 opacity-0 overflow-hidden"
-              }`}
-            >
-              <div className="space-y-2 mt-2">
-                {(comments[post.id] || []).map((comment) => (
-                  <div key={comment.id} className="ml-4 p-2 bg-gray-50 border rounded">
-                    <p className="text-sm text-gray-800">{renderPostText(comment.text, comment.taggedProducts && comment.taggedProducts.length > 0 ? comment.taggedProducts : (comment.productIds || []).map(pid => { const product = products.find(p => p.id === pid); return product ? { id: product.id, name: product.name } : null; }).filter(Boolean))}</p>
-                    {comment.image && (
-                      <img
-                        src={comment.image}
-                        alt="Comment"
-                        className="mt-1 max-w-full sm:w-40 h-auto rounded"
-                      />
-                    )}
-                    <div className="flex justify-between items-center mt-2 text-xs text-gray-500">
-                      <p>
-                        by {comment.nickname} • {formatTimestamp(comment.createdAt)}
-                        {(isAdmin || user?.uid === comment.userId) && (
-                          <button
-                            onClick={() =>
-                              deleteComment(post.id, comment.id, comment.image)
-                            }
-                            className="ml-2 text-red-500 hover:underline"
-                          >
-                            Delete
-                          </button>
-                        )}
-                      </p>
-                      <div className="relative z-20">
-                        <LikePopover
-                          likers={(commentLikes[`${post.id}-${comment.id}`] || []).map((uid) => commentLikerNicknames[uid] || "Anonymous")}
-                          onClick={() => toggleCommentLike(post.id, comment.id)}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
+        {/* Feed */}
+        {loading ? (
+          <div className="space-y-4">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="card p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-cream-100 animate-pulse" />
+                  <div className="h-3.5 w-32 rounded bg-cream-200 animate-pulse" />
+                </div>
+                <div className="h-3.5 w-full rounded bg-cream-100 animate-pulse" />
+                <div className="h-3.5 w-2/3 rounded bg-cream-100 animate-pulse" />
               </div>
+            ))}
+          </div>
+        ) : loadError ? (
+          <div className="card p-8 text-center">
+            <EmptyIcon icon={MessageCircle} />
+            <p className="text-ink-muted">Couldn't load posts right now. Please refresh to try again.</p>
+          </div>
+        ) : posts.length === 0 ? (
+          <div className="card p-8 text-center">
+            <EmptyIcon icon={MessageCircle} />
+            <p className="text-ink-muted">No posts yet. Start the conversation!</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {posts.map((post) => {
+              const postComments = comments[post.id] || [];
+              const expanded = !!expandedPosts[post.id];
+              const shownComments = expanded ? postComments : postComments.slice(-COMMENT_PREVIEW);
+              const hiddenCount = postComments.length - shownComments.length;
+              const postLikes = likes[post.id] || [];
+              const liked = !!user && postLikes.includes(user.uid);
+              const likerNames = postLikes.map((uid) => likerName(uid, likerNicknames));
+              const images = post.images || [];
+              const canDelete = !!user && (isAdmin || user.uid === post.userId);
 
-              {user ? (
-                <div className="mt-4 space-y-1">
-                  {/* Product Tagging Autocomplete for comments */}
-                  {products.length > 0 && (
-                    <div className="mb-1">
-                      <input
-                        type="text"
-                        value={commentProductSearch[post.id] || ""}
-                        onChange={e => setCommentProductSearch(prev => ({ ...prev, [post.id]: e.target.value }))}
-                        placeholder="Tag products in comment..."
-                        className="field text-sm"
-                      />
-                      {commentProductSearch[post.id] && (
-                        <div className="max-h-40 overflow-y-auto border rounded bg-white shadow z-10 relative">
-                          {products
-                            .filter(p =>
-                              p.name.toLowerCase().includes((commentProductSearch[post.id] || "").toLowerCase()) &&
-                              !(commentTaggedProducts[post.id] || []).find(tp => tp.id === p.id)
-                            )
-                            .slice(0, 10)
-                            .map(product => (
-                              <div
-                                key={product.id}
-                                className="px-2 py-1 cursor-pointer hover:bg-blue-100 text-sm"
-                                onClick={() => addCommentProductTag(post.id, product)}
-                              >
-                                {product.name}
-                              </div>
-                            ))}
-                          {products.filter(p => p.name.toLowerCase().includes((commentProductSearch[post.id] || "").toLowerCase()) && !(commentTaggedProducts[post.id] || []).find(tp => tp.id === p.id)).length === 0 && (
-                            <div className="px-2 py-1 text-gray-400 text-xs">No products found</div>
-                          )}
-                        </div>
-                      )}
+              return (
+                <article
+                  key={post.id}
+                  ref={(el) => (postRefs.current[post.id] = el)}
+                  className={`card p-4 transition ${
+                    highlightedPostId === post.id ? "ring-2 ring-brand-500 animate-pulse-once" : ""
+                  }`}
+                >
+                  {/* Author */}
+                  <header className="flex items-center gap-3">
+                    <Avatar name={nameFor(post)} />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-[15px] truncate">{nameFor(post)}</div>
+                      <div className="text-xs text-ink-faint">{formatTimestamp(post.createdAt)}</div>
                     </div>
+                    {canDelete && (
+                      <button
+                        onClick={() => deletePost(post.id, post.images)}
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-ink-faint hover:text-red-700 hover:bg-red-50"
+                        aria-label="Delete post"
+                        title="Delete post"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </header>
+
+                  {/* Body */}
+                  {post.text && (
+                    <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line break-words">
+                      {renderPostText(post.text, tagsFor(post))}
+                    </p>
                   )}
-                  {/* Product Tag Chips for comments */}
-                  {(commentTaggedProducts[post.id] || []).length > 0 && (
-                    <div className="mb-1 flex flex-wrap gap-1">
-                      {(commentTaggedProducts[post.id] || []).map(product => (
-                        <span
-                          key={product.id}
-                          className="inline-flex items-center bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs"
+
+                  {images.length === 1 && (
+                    <button
+                      type="button"
+                      onClick={() => openLightbox(images, 0)}
+                      className="mt-3 block w-full overflow-hidden rounded-xl bg-cream-100"
+                    >
+                      <img src={images[0]} alt="Post photo" loading="lazy" className="w-full max-h-[420px] object-cover" />
+                    </button>
+                  )}
+                  {images.length > 1 && (
+                    <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl overflow-hidden">
+                      {images.slice(0, 4).map((url, index) => (
+                        <button
+                          key={index}
+                          type="button"
+                          onClick={() => openLightbox(images, index)}
+                          className="relative aspect-square bg-cream-100"
                         >
-                          {product.name}
-                          <button
-                            type="button"
-                            className="ml-1 text-blue-800 hover:text-red-600"
-                            onClick={() => removeCommentProductTag(post.id, product.id)}
-                          >
-                            ×
-                          </button>
-                        </span>
+                          <img src={url} alt={`Post photo ${index + 1}`} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+                          {index === 3 && images.length > 4 && (
+                            <span className="absolute inset-0 bg-black/50 text-white text-lg font-semibold flex items-center justify-center">
+                              +{images.length - 4}
+                            </span>
+                          )}
+                        </button>
                       ))}
                     </div>
                   )}
-                  {/* Textarea for comment content */}
-                  <input
-                    type="text"
-                    placeholder="Add a comment..."
-                    value={commentInputs[post.id] || ""}
-                    onChange={(e) =>
-                      setCommentInputs((prev) => ({
-                        ...prev,
-                        [post.id]: e.target.value,
-                      }))
-                    }
-                    className="field"
-                  />
-                  <button
-                    onClick={() => handleNewComment(post.id)}
-                    className="btn-primary btn-sm mt-1 "
-                  >
-                    Comment
-                  </button>
-                </div>
-              ) : (
-                <p className="text-sm text-red-500 mt-4">
-                  Please{" "}
-                  <Link
-                    to="/login"
-                    className="text-red-600 underline hover:text-blue-800"
-                  >
-                    log in
-                  </Link>{" "}
-                  to comment.
-                </p>
-              )}
-            </div>
+
+                  {/* Actions */}
+                  <div className="mt-3 flex items-center gap-1 -ml-2">
+                    <button
+                      onClick={() => (user ? toggleLike(post.id) : null)}
+                      disabled={!user}
+                      title={likerNames.join(", ") || (user ? "Like" : "Log in to like")}
+                      className={`btn btn-sm h-9 px-3 ${liked ? "text-brand-700" : "text-ink-muted"} hover:bg-cream-100 disabled:opacity-100 disabled:pointer-events-auto disabled:cursor-default`}
+                      aria-pressed={liked}
+                    >
+                      <Heart className={`w-[18px] h-[18px] ${liked ? "fill-brand-600 text-brand-600" : ""}`} />
+                      {postLikes.length > 0 && postLikes.length}
+                      <span className="sr-only">likes</span>
+                    </button>
+                    <button
+                      onClick={() => setExpandedPosts((p) => ({ ...p, [post.id]: !expanded }))}
+                      className="btn btn-sm h-9 px-3 text-ink-muted hover:bg-cream-100"
+                    >
+                      <MessageCircle className="w-[18px] h-[18px]" />
+                      {postComments.length > 0 && postComments.length}
+                      <span className="sr-only">comments</span>
+                    </button>
+                  </div>
+                  {likerNames.length > 0 && (
+                    <p className="text-xs text-ink-faint mt-0.5">{likedByText(likerNames)}</p>
+                  )}
+
+                  {/* Comments */}
+                  {(postComments.length > 0 || expanded) && (
+                    <div className="mt-3 pt-3 border-t border-cream-100 space-y-3">
+                      {hiddenCount > 0 && (
+                        <button
+                          onClick={() => setExpandedPosts((p) => ({ ...p, [post.id]: true }))}
+                          className="text-sm font-semibold text-ink-muted hover:text-ink"
+                        >
+                          View all {postComments.length} comments
+                        </button>
+                      )}
+
+                      {shownComments.map((comment) => {
+                        const key = `${post.id}-${comment.id}`;
+                        const cLikes = commentLikes[key] || [];
+                        const cLiked = !!user && cLikes.includes(user.uid);
+                        const cNames = cLikes.map((uid) => likerName(uid, commentLikerNicknames));
+                        return (
+                          <div key={comment.id} className="flex gap-2.5">
+                            <Avatar name={nameFor(comment)} size="w-8 h-8 text-xs" />
+                            <div className="min-w-0 flex-1">
+                              <div className="inline-block max-w-full rounded-2xl bg-cream-100 px-3 py-2">
+                                <div className="text-[13px] font-semibold">{nameFor(comment)}</div>
+                                {comment.text && (
+                                  <p className="text-[14px] leading-snug whitespace-pre-line break-words">
+                                    {renderPostText(comment.text, tagsFor(comment))}
+                                  </p>
+                                )}
+                              </div>
+                              {comment.image && (
+                                <button
+                                  type="button"
+                                  onClick={() => openLightbox([comment.image], 0)}
+                                  className="block mt-1.5"
+                                >
+                                  <img src={comment.image} alt="Comment photo" loading="lazy" className="w-40 h-auto rounded-xl" />
+                                </button>
+                              )}
+                              <div className="flex items-center gap-3 mt-1 pl-3 text-xs text-ink-faint">
+                                <span>{formatTimestamp(comment.createdAt)}</span>
+                                <button
+                                  onClick={() => toggleCommentLike(post.id, comment.id)}
+                                  disabled={!user}
+                                  title={cNames.join(", ") || undefined}
+                                  className={`inline-flex items-center gap-1 font-semibold disabled:cursor-default ${
+                                    cLiked ? "text-brand-700" : "hover:text-ink"
+                                  }`}
+                                >
+                                  <Heart className={`w-3.5 h-3.5 ${cLiked ? "fill-brand-600 text-brand-600" : ""}`} />
+                                  {cLikes.length > 0 ? cLikes.length : "Like"}
+                                </button>
+                                {!!user && (isAdmin || user.uid === comment.userId) && (
+                                  <button
+                                    onClick={() => deleteComment(post.id, comment.id, comment.image)}
+                                    className="font-semibold hover:text-red-700"
+                                  >
+                                    Delete
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {expanded && postComments.length > COMMENT_PREVIEW && (
+                        <button
+                          onClick={() => setExpandedPosts((p) => ({ ...p, [post.id]: false }))}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-ink-faint hover:text-ink"
+                        >
+                          <ChevronDown className="w-3.5 h-3.5 rotate-180" /> Show fewer
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Comment composer */}
+                  {user ? (
+                    <div className="mt-3 space-y-2">
+                      <TagChips
+                        products={commentTaggedProducts[post.id] || []}
+                        onRemove={(pid) => removeCommentProductTag(post.id, pid)}
+                      />
+                      {commentTaggerOpen[post.id] && (
+                        <ProductTagPicker
+                          products={products}
+                          excludeIds={(commentTaggedProducts[post.id] || []).map((p) => p.id)}
+                          value={commentProductSearch[post.id] || ""}
+                          onChange={(v) => setCommentProductSearch((prev) => ({ ...prev, [post.id]: v }))}
+                          onPick={(product) => addCommentProductTag(post.id, product)}
+                          autoFocus
+                        />
+                      )}
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          handleNewComment(post.id);
+                        }}
+                        className="flex items-center gap-2"
+                      >
+                        <Avatar name={myName || user.email} size="w-8 h-8 text-xs" />
+                        <div className="relative flex-1">
+                          <input
+                            type="text"
+                            placeholder="Write a comment…"
+                            value={commentInputs[post.id] || ""}
+                            onChange={(e) =>
+                              setCommentInputs((prev) => ({ ...prev, [post.id]: e.target.value }))
+                            }
+                            className="w-full h-10 rounded-full bg-cream-100 border border-transparent pl-4 pr-20 text-[15px] placeholder:text-ink-faint focus:outline-none focus:bg-white focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition"
+                          />
+                          <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCommentTaggerOpen((prev) => ({ ...prev, [post.id]: !prev[post.id] }))
+                              }
+                              className="w-8 h-8 rounded-full flex items-center justify-center text-ink-faint hover:text-brand-800 hover:bg-white"
+                              aria-label="Tag a product"
+                              title="Tag a product"
+                            >
+                              <Tag className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={!(commentInputs[post.id] || "").trim()}
+                              className="w-8 h-8 rounded-full flex items-center justify-center text-brand-800 hover:bg-white disabled:text-ink-faint/50"
+                              aria-label="Send comment"
+                            >
+                              <Send className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
           </div>
-        ))}
+        )}
       </main>
       {lightboxOpen && (
         <Lightbox

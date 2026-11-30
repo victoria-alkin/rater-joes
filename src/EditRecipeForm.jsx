@@ -18,16 +18,18 @@ import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
 import Cropper from "react-cropper";
 import "./assets/cropper.css";
+import RecipeCategoryPicker from "./RecipeCategoryPicker";
 
 export default function EditRecipeForm() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const [recipe, setRecipe] = useState(null);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [steps, setSteps] = useState("");
+  const [categories, setCategories] = useState([]);
   const [selectedProducts, setSelectedProducts] = useState([]);
   const [products, setProducts] = useState([]);
   const [imageInputs, setImageInputs] = useState([null]);
@@ -47,14 +49,14 @@ export default function EditRecipeForm() {
   const [existingLightboxIndex, setExistingLightboxIndex] = useState(0);
 
   useEffect(() => {
-    if (!user) return; // Wait for user to load
-  
+    if (!user || !userProfile) return; // Wait for user + profile (admin flag) to load
+
     const fetchData = async () => {
       const snapshot = await getDoc(doc(db, "recipes", id));
       if (snapshot.exists()) {
         const data = snapshot.data();
-  
-        if (user.uid !== data.userId) {
+
+        if (user.uid !== data.userId && !userProfile.isAdmin) {
           alert("You are not authorized to edit this recipe.");
           navigate("/recipes");
           return;
@@ -64,6 +66,7 @@ export default function EditRecipeForm() {
         setTitle(data.title);
         setDescription(data.description || "");
         setSteps(data.steps);
+        setCategories(Array.isArray(data.categories) ? data.categories : []);
         setSelectedProducts(data.productIds || []);
         setExistingImages(data.images || []);
         setIncludeName(!!data.nickname); // Default checked if nickname exists
@@ -78,7 +81,7 @@ export default function EditRecipeForm() {
     };
   
     fetchData();
-  }, [id, user, navigate]);  
+  }, [id, user, userProfile, navigate]);  
 
   const handleImageChange = (index, file) => {
     if (!file) return;
@@ -154,9 +157,13 @@ export default function EditRecipeForm() {
       }
     }
   
+    // Only the recipe's author controls the "submitted by" name. When an admin
+    // edits someone else's recipe, leave the existing nickname untouched.
+    const isAuthor = user.uid === recipe?.userId;
+
     // Fetch nickname if includeName is checked
     let nickname = null;
-    if (includeName) {
+    if (isAuthor && includeName) {
       try {
         const userDoc = await getDoc(doc(db, "users", user.uid));
         if (userDoc.exists()) {
@@ -173,8 +180,9 @@ export default function EditRecipeForm() {
       description,
       steps,
       productIds: selectedProducts,
+      categories,
       images: updatedImages,
-      nickname: includeName ? nickname : null,
+      ...(isAuthor ? { nickname: includeName ? nickname : null } : {}),
     });
   
     alert("Recipe updated!");
@@ -237,6 +245,8 @@ export default function EditRecipeForm() {
               className="field"
               rows={2}
             />
+
+            <RecipeCategoryPicker value={categories} onChange={setCategories} />
   
             <textarea
               placeholder="Steps / ingredients"
@@ -395,6 +405,7 @@ export default function EditRecipeForm() {
             </div>
   
             {/* Username checkbox */}
+            {user?.uid === recipe?.userId && (
             <div className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -407,6 +418,7 @@ export default function EditRecipeForm() {
                 Include my username in this recipe
               </label>
             </div>
+            )}
   
             <button
               type="submit"

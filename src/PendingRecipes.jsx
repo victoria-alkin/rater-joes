@@ -110,6 +110,11 @@ export default function PendingRecipes() {
                 className="border rounded-lg p-4 bg-white shadow space-y-2"
               >
                 <h2 className="text-xl font-semibold">{recipe.title}</h2>
+                {recipe.categories?.length > 0 && (
+                  <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">
+                    {recipe.categories.join(" · ")}
+                  </p>
+                )}
                 {recipe.description && (
                   <p className="text-sm text-gray-700">{recipe.description}</p>
                 )}

@@ -56,7 +56,7 @@ export default function ReviewForm({ onSubmit }) {
 
       const reviewRef = await addDoc(collection(db, "reviews"), {
         productId,
-        text,
+        text: text.trim(),
         rating,
         includeName,
         nickname: includeName ? nickname : null,
@@ -147,7 +147,9 @@ export default function ReviewForm({ onSubmit }) {
           </div>
 
           <div>
-            <label htmlFor="review-text" className="block text-sm font-medium mb-1.5">Your review</label>
+            <label htmlFor="review-text" className="block text-sm font-medium mb-1.5">
+              Your review <span className="text-ink-faint font-normal">(optional)</span>
+            </label>
             <textarea
               id="review-text"
               value={text}
@@ -155,7 +157,6 @@ export default function ReviewForm({ onSubmit }) {
               placeholder="What did you think? Would you buy it again?"
               rows={4}
               className="input h-auto py-3 resize-y min-h-[110px]"
-              required
             />
           </div>
 

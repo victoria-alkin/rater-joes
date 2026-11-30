@@ -9,14 +9,23 @@ import Footer from "./Footer";
 import LazyImage from "./LazyImage";
 import recipesHeader from "./assets/recipes-header.webp";
 import recipesFooter from "./assets/recipes-footer.webp"
+import recipeCategories from "./recipeCategories";
 
 export default function RecipesPage() {
   const [recipes, setRecipes] = useState([]);
   const [products, setProducts] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const productFilter = searchParams.get("product");
+  const categoryFilter = searchParams.get("category");
+
+  const setCategoryFilter = (cat) => {
+    const next = new URLSearchParams(searchParams);
+    if (cat) next.set("category", cat);
+    else next.delete("category");
+    setSearchParams(next, { replace: true });
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -42,21 +51,25 @@ export default function RecipesPage() {
 
   const filteredRecipes = recipes.filter((recipe) => {
     const lowerQuery = searchQuery.toLowerCase();
-    const titleMatch = recipe.title.toLowerCase().includes(lowerQuery);
+    const titleMatch = (recipe.title || "").toLowerCase().includes(lowerQuery);
 
-    const taggedProductNames = recipe.productIds
-      ?.map((id) => products.find((p) => p.id === id)?.name || "")
+    const taggedProductNames = (recipe.productIds || [])
+      .map((id) => products.find((p) => p.id === id)?.name || "")
       .join(" ")
       .toLowerCase();
 
     const productMatch = taggedProductNames.includes(lowerQuery);
+    const categoryMatch = (recipe.categories || []).join(" ").toLowerCase().includes(lowerQuery);
 
-    const matchesSearch = titleMatch || productMatch;
+    const matchesSearch = titleMatch || productMatch || categoryMatch;
     const matchesFilter = productFilter
       ? recipe.productIds?.includes(productFilter)
       : true;
+    const matchesCategory = categoryFilter
+      ? (recipe.categories || []).includes(categoryFilter)
+      : true;
 
-    return matchesSearch && matchesFilter;
+    return matchesSearch && matchesFilter && matchesCategory;
   });
 
   const productName = products.find((p) => p.id === productFilter)?.name;
@@ -96,6 +109,27 @@ export default function RecipesPage() {
             </Link>
           </div>
 
+          {/* Category filter */}
+          <div className="flex gap-2 overflow-x-auto no-scrollbar mt-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
+            <button
+              type="button"
+              onClick={() => setCategoryFilter(null)}
+              className={`chip shrink-0 ${!categoryFilter ? "chip-active" : ""}`}
+            >
+              All
+            </button>
+            {recipeCategories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(categoryFilter === cat ? null : cat)}
+                className={`chip shrink-0 ${categoryFilter === cat ? "chip-active" : ""}`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
           {productFilter && (
             <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-brand-50 border border-brand-100 px-4 py-2.5">
               <span className="text-sm min-w-0">
@@ -110,7 +144,9 @@ export default function RecipesPage() {
           {filteredRecipes.length === 0 ? (
             <div className="card p-8 text-center mt-5">
               <EmptyIcon icon={ChefHat} />
-              <p className="text-ink-muted">No recipes match your search.</p>
+              <p className="text-ink-muted">
+                {categoryFilter ? `No ${categoryFilter.toLowerCase()} recipes yet.` : "No recipes match your search."}
+              </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 mt-5">
@@ -143,6 +179,11 @@ export default function RecipesPage() {
                       </div>
                     )}
                     <div className="p-4 flex-1 flex flex-col pointer-events-none">
+                      {recipe.categories?.length > 0 && (
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-brand-700 mb-1">
+                          {recipe.categories.join(" · ")}
+                        </div>
+                      )}
                       <h2 className="font-semibold text-lg leading-snug">{recipe.title}</h2>
                       {recipe.description && (
                         <p className="text-sm text-ink-muted mt-1 line-clamp-2">{recipe.description}</p>

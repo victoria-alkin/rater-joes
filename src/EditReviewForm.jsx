@@ -115,7 +115,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
 
       // Update the review document
       await updateDoc(doc(db, "reviews", review.id), {
-        text,
+        text: text.trim(),
         rating,
         nickname: includeName ? nickname : null,
         userEmail: includeName ? user.email : null,
@@ -148,9 +148,8 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Write your review..."
+          placeholder="Write your review (optional)..."
           className="field"
-          required
         />
 
         <div>

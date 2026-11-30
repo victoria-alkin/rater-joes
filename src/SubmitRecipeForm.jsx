@@ -17,6 +17,7 @@ import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
 import Cropper from "react-cropper";
 import "./assets/cropper.css";
+import RecipeCategoryPicker from "./RecipeCategoryPicker";
 
 export default function SubmitRecipeForm() {
   const { user } = useAuth();
@@ -26,6 +27,7 @@ export default function SubmitRecipeForm() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [steps, setSteps] = useState("");
+  const [categories, setCategories] = useState([]);
   const [selectedProducts, setSelectedProducts] = useState([]);
   const [products, setProducts] = useState([]);
   const [imageInputs, setImageInputs] = useState([null]);
@@ -146,6 +148,7 @@ export default function SubmitRecipeForm() {
       description,
       steps,
       productIds: selectedProducts,
+      categories,
       images: imageUrls,
       createdAt: serverTimestamp(),
       userId: user.uid,
@@ -157,6 +160,7 @@ export default function SubmitRecipeForm() {
     setTitle("");
     setDescription("");
     setSteps("");
+    setCategories([]);
     setSelectedProducts([]);
     setImageInputs([null]);
     setIncludeName(true);
@@ -176,6 +180,7 @@ export default function SubmitRecipeForm() {
     setTitle("");
     setDescription("");
     setSteps("");
+    setCategories([]);
     setSelectedProducts([]);
     setImageInputs([null]);
     setIncludeName(true);
@@ -216,6 +221,8 @@ export default function SubmitRecipeForm() {
             className="field"
             rows={2}
           />
+
+          <RecipeCategoryPicker value={categories} onChange={setCategories} />
 
           <textarea
             placeholder="Steps / ingredients"

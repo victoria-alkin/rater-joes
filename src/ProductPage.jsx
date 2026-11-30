@@ -599,7 +599,9 @@ export default function ProductPage() {
                             </div>
                           </div>
 
-                          <p className="mt-3 text-[15px] leading-relaxed text-ink/90 whitespace-pre-line">{r.text}</p>
+                          {r.text?.trim() && (
+                            <p className="mt-3 text-[15px] leading-relaxed text-ink/90 whitespace-pre-line">{r.text}</p>
+                          )}
 
                           {r.images?.length > 0 && (
                             <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar">

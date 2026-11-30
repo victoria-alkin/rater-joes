@@ -230,6 +230,20 @@ export default function RecipeDetailPage() {
           </button>
         </h1>
 
+        {recipe.categories?.length > 0 && (
+          <div className="flex flex-wrap gap-2 -mt-4">
+            {recipe.categories.map((cat) => (
+              <Link
+                key={cat}
+                to={`/recipes?category=${encodeURIComponent(cat)}`}
+                className="chip"
+              >
+                {cat}
+              </Link>
+            ))}
+          </div>
+        )}
+
         {/* Show submitter if present */}
         {recipe.nickname && (
           <p className="text-sm text-gray-500 mb-2">Submitted by: {recipe.nickname}</p>
@@ -316,7 +330,7 @@ export default function RecipeDetailPage() {
         )}
 
         <div className="flex gap-3 mt-2">
-          {user?.uid === recipe.userId && (
+          {(isAdmin || user?.uid === recipe.userId) && (
             <button
               onClick={() => (window.location.href = `/edit-recipe/${id}`)}
               className="btn-primary btn-sm "
