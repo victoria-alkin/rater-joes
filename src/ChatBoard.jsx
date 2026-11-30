@@ -514,15 +514,20 @@ export default function ChatBoard() {
   return (
     <div className="page">
       <Navbar />
-      <main className="flex-grow w-full max-w-2xl mx-auto px-4 pt-4 sm:pt-8 pb-6">
-        {/* Header */}
+      {/* Full-width banner, like the Recipes page. The artwork has a beige
+          frame around it, so it's zoomed slightly to crop that off. */}
+      <section className="relative h-36 sm:h-52 overflow-hidden bg-cream-100">
         <img
           src={chatboardImg}
-          alt="Chat board"
-          className="w-full h-auto rounded-2xl"
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover object-[center_25%] scale-[1.12] sm:scale-[1.1]"
           fetchpriority="high"
         />
-        <p className="text-center text-ink-muted text-sm sm:text-base mt-3 mb-5">
+        {/* The banner artwork already says "Chat Board" */}
+        <h1 className="sr-only">Chat Board</h1>
+      </section>
+      <main className="flex-grow w-full max-w-2xl mx-auto px-4 pt-4 sm:pt-6 pb-6">
+        <p className="text-center text-ink-muted text-sm sm:text-base mb-5">
           Share finds, ask questions and swap tips with other Trader Joe's fans.
         </p>
 
