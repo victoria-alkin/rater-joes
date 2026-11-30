@@ -133,20 +133,20 @@ export default function App() {
             Text on the artwork's own cream color, with a strip showing just the
             top row of produce (the top ~40% of the image) underneath. */}
         <section className="sm:hidden" style={{ backgroundColor: HERO_CREAM }}>
-          <div className="container-page pt-7 pb-3 text-center">
-            <h1 className="font-display text-[1.9rem] leading-[1.1] font-semibold text-brand-800">
+          <div className="container-page pt-4 pb-2 text-center">
+            <h1 className="font-display text-[1.6rem] leading-[1.1] font-semibold text-brand-800">
               Explore Trader Joe's reviews
             </h1>
-            <p className="mt-2 text-[15px] text-ink-muted max-w-xs mx-auto">
+            <p className="mt-1.5 text-[13.5px] leading-snug text-ink-muted max-w-xs mx-auto">
               Find the top-rated products and share your own feedback with the community.
             </p>
             {!user && (
-              <Link to="/login" className="btn-primary mt-4 h-10 px-5">
+              <Link to="/login" className="btn-primary mt-3 h-9 px-4">
                 Log in to review
               </Link>
             )}
           </div>
-          <div className="relative h-[150px] overflow-hidden">
+          <div className="relative h-[110px] overflow-hidden">
             <img
               src={groceriesImage}
               alt=""
