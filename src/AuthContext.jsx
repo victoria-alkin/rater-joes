@@ -15,6 +15,7 @@ const AuthContext = createContext();
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
+  const [authReady, setAuthReady] = useState(false); // true once Firebase reports the initial auth state
 
   useEffect(() => {
     return onAuthStateChanged(auth, async (firebaseUser) => {
@@ -33,6 +34,7 @@ export function AuthProvider({ children }) {
       } else {
         setUserProfile(null);
       }
+      setAuthReady(true);
     });
   }, []);
 
@@ -43,7 +45,7 @@ export function AuthProvider({ children }) {
   const sendVerificationEmail = () => sendEmailVerification(auth.currentUser);
 
   return (
-    <AuthContext.Provider value={{ user, userProfile, login, signup, logout, resetPassword, sendVerificationEmail }}>
+    <AuthContext.Provider value={{ user, userProfile, authReady, login, signup, logout, resetPassword, sendVerificationEmail }}>
       {children}
     </AuthContext.Provider>
   );

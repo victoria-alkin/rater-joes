@@ -6,6 +6,7 @@ import { auth, db } from "./firebase";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import { Eye, EyeOff } from "lucide-react";
+import { returnPath } from "./returnTo";
 
 // Function to convert Firebase error codes to user-friendly messages
 const getErrorMessage = (errorCode) => {
@@ -73,7 +74,7 @@ export default function AuthForm() {
         setEmail("");
         setPassword("");
         setNickname("");
-        navigate("/");
+        navigate(returnPath("/"), { replace: true });
         return;
       } else if (mode === "reset") {
         await resetPassword(email);
@@ -85,7 +86,7 @@ export default function AuthForm() {
       setEmail("");
       setPassword("");
       setNickname("");
-      navigate("/");
+      navigate(returnPath("/"), { replace: true });
     } catch (err) {
       // Debug log to help diagnose error codes
       console.log('Firebase error:', err.code, err.message);

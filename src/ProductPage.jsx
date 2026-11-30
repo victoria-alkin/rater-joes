@@ -75,6 +75,7 @@ export default function ProductPage() {
 
   const [product, setProduct] = useState(null);
   const [reviews, setReviews] = useState([]);
+  const [reviewsLoaded, setReviewsLoaded] = useState(false);
   const [sortOption, setSortOption] = useState("newest");
   const [showLoginMessage, setShowLoginMessage] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -217,7 +218,10 @@ export default function ProductPage() {
           return review;
         })
       );
-      if (!cancelled) setReviews(reviewsWithImages);
+      if (!cancelled) {
+        setReviews(reviewsWithImages);
+        setReviewsLoaded(true);
+      }
     };
     loadReviews();
     return () => { cancelled = true; };
@@ -281,6 +285,20 @@ export default function ProductPage() {
           reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
         ).toFixed(1)
       : null;
+
+  // One review per person: if the signed-in user already reviewed this
+  // product, offer to edit that review instead of showing a new form.
+  const myReview = user
+    ? reviews.find((r) => r.userId === user.uid || (r.userEmail && r.userEmail === user.email))
+    : null;
+
+  const editMyReview = () => {
+    if (!myReview) return;
+    setEditingReviewId(myReview.id);
+    setTimeout(() => {
+      document.getElementById(`review-${myReview.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+  };
 
   let sortedReviews = [...reviews];
   if (sortOption === "newest") {
@@ -562,7 +580,21 @@ export default function ProductPage() {
             </div>
 
             {user ? (
-              <ReviewForm onSubmit={handleReviewSubmit} productId={id} />
+              !reviewsLoaded ? null : myReview ? (
+                <div className="card mt-4 p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold">You rated this</div>
+                    <StarRating value={myReview.rating} size="w-4 h-4" />
+                  </div>
+                  {editingReviewId !== myReview.id && (
+                    <button onClick={editMyReview} className="btn-secondary h-9">
+                      <Pencil className="w-4 h-4" /> Edit your review
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <ReviewForm onSubmit={handleReviewSubmit} productId={id} />
+              )
             ) : (
               <div className="card mt-4 p-4 flex items-center justify-between gap-3">
                 <span className="text-sm text-ink-muted">Tried it? Share what you think.</span>
@@ -575,7 +607,7 @@ export default function ProductPage() {
                 sortedReviews.map((r) => {
                   const isOwner = user && (user.email === r.userEmail || user.uid === r.userId);
                   return (
-                    <article key={r.id} className="card p-4 sm:p-5">
+                    <article key={r.id} id={`review-${r.id}`} className="card p-4 sm:p-5 scroll-mt-24">
                       {editingReviewId === r.id ? (
                         <EditReviewForm
                           review={r}

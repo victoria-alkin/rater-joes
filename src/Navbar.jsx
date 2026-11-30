@@ -21,6 +21,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import logo from "./assets/logo.webp";
+import { rememberPath } from "./returnTo";
 
 const primaryLinks = [
   { to: "/categories", label: "Categories" },
@@ -68,10 +69,12 @@ export default function Navbar() {
   const dropdownRef = useRef(null);
   const location = useLocation();
 
-  // Close menus whenever the route changes
+  // Close menus whenever the route changes, and remember the page so
+  // logging in can bring the visitor back here
   useEffect(() => {
     setMenuOpen(false);
     setSheetOpen(false);
+    rememberPath(location.pathname, location.search);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
