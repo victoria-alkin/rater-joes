@@ -1,104 +1,154 @@
 import { useEffect, useState } from 'react';
 import EmptyIcon from "./EmptyIcon";
 import { db } from './firebase';
-import { collection, getDocs, query, where, Timestamp, documentId } from 'firebase/firestore';
+import {
+  collection,
+  getDocs,
+  query,
+  where,
+  orderBy,
+  limit,
+  Timestamp,
+  documentId,
+} from 'firebase/firestore';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { Link } from 'react-router-dom';
-import { Flame, Star, BookOpen, ChevronRight } from "lucide-react";
+import { Flame, Star, BookOpen, ChevronRight, Trophy } from "lucide-react";
 
-function get14DaysAgo() {
-  const now = new Date();
-  now.setDate(now.getDate() - 14);
-  return Timestamp.fromDate(now);
+const WINDOW_DAYS = 14;
+// If fewer than this many products are trending, add all-time favorites below
+const MIN_TRENDING = 6;
+const FAVORITES_COUNT = 8;
+
+function daysAgo(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return Timestamp.fromDate(d);
+}
+
+async function fetchTrending() {
+  const since = daysAgo(WINDOW_DAYS);
+
+  const reviewsSnap = await getDocs(
+    query(collection(db, 'reviews'), where('createdAt', '>=', since), where('rating', '>=', 4))
+  );
+  const reviewCounts = {};
+  reviewsSnap.forEach((d) => {
+    const pid = d.data().productId;
+    if (pid) reviewCounts[pid] = (reviewCounts[pid] || 0) + 1;
+  });
+
+  const recipesSnap = await getDocs(
+    query(collection(db, 'recipes'), where('createdAt', '>=', since), where('approved', '==', true))
+  );
+  const recipeCounts = {};
+  recipesSnap.forEach((d) => {
+    (d.data().productIds || []).forEach((pid) => {
+      recipeCounts[pid] = (recipeCounts[pid] || 0) + 1;
+    });
+  });
+
+  const ids = Array.from(new Set([...Object.keys(reviewCounts), ...Object.keys(recipeCounts)]));
+  const products = [];
+  for (let i = 0; i < ids.length; i += 30) {
+    const snap = await getDocs(
+      query(collection(db, 'products'), where(documentId(), 'in', ids.slice(i, i + 30)))
+    );
+    snap.forEach((d) => {
+      const data = d.data();
+      if (data.approved !== true) return; // skip products still pending review
+      products.push({
+        id: d.id,
+        ...data,
+        score: (reviewCounts[d.id] || 0) * 2 + (recipeCounts[d.id] || 0),
+        recentReviews: reviewCounts[d.id] || 0,
+        recentRecipes: recipeCounts[d.id] || 0,
+      });
+    });
+  }
+  return products.sort((a, b) => b.score - a.score).slice(0, 12);
+}
+
+async function fetchFavorites(excludeIds) {
+  // Single-field sort, so no composite index is needed; filter the rest here.
+  const snap = await getDocs(
+    query(collection(db, 'products'), orderBy('avgRating', 'desc'), limit(60))
+  );
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((p) => p.approved === true && p.reviewCount > 0 && !excludeIds.has(p.id))
+    .sort((a, b) => b.avgRating - a.avgRating || b.reviewCount - a.reviewCount)
+    .slice(0, FAVORITES_COUNT);
+}
+
+const medal = ['bg-amber-400 text-amber-950', 'bg-stone-300 text-stone-800', 'bg-orange-300 text-orange-950'];
+
+function ProductRow({ product, rank, eager, children }) {
+  return (
+    <li>
+      <Link
+        to={`/products/${product.id}`}
+        className="card p-3 flex items-center gap-3 sm:gap-4 active:scale-[0.99] transition sm:hover:shadow-lift"
+      >
+        <div className="relative shrink-0">
+          <img
+            src={product.thumbnailUrls?.[0] || product.images?.[0] || product.image || ''}
+            alt=""
+            loading={eager ? 'eager' : 'lazy'}
+            className="w-16 h-16 sm:w-20 sm:h-20 object-cover rounded-xl bg-cream-100"
+          />
+          {rank != null && (
+            <span
+              className={`absolute -top-2 -left-2 w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center ring-2 ring-white ${
+                medal[rank] || 'bg-brand-800 text-white'
+              }`}
+            >
+              {rank + 1}
+            </span>
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="font-semibold leading-snug line-clamp-2">{product.name}</div>
+          <div className="text-xs text-ink-faint mt-0.5">{product.category}</div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">{children}</div>
+        </div>
+        <ChevronRight className="w-5 h-5 text-ink-faint shrink-0" />
+      </Link>
+    </li>
+  );
 }
 
 export default function TrendingPage() {
-  const [trendingProducts, setTrendingProducts] = useState([]);
+  const [trending, setTrending] = useState([]);
+  const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
-    async function fetchTrending() {
-      setLoading(true);
-      const since = get14DaysAgo();
-
-      let reviewsSnap;
+    let cancelled = false;
+    (async () => {
       try {
-        const reviewsQ = query(
-          collection(db, 'reviews'),
-          where('createdAt', '>=', since),
-          where('rating', '>=', 4)
-        );
-        reviewsSnap = await getDocs(reviewsQ);
-      } catch (e) {
-        console.error('Failed to fetch reviews:', e);
-        setLoading(false);
-        return;
-      }
-      const reviewCounts = {};
-      reviewsSnap.forEach(doc => {
-        const data = doc.data();
-        if (data.productId) {
-          reviewCounts[data.productId] = (reviewCounts[data.productId] || 0) + 1;
+        const t = await fetchTrending();
+        let f = [];
+        if (t.length < MIN_TRENDING) {
+          f = await fetchFavorites(new Set(t.map((p) => p.id)));
         }
-      });
-
-      let recipesSnap;
-      try {
-        const recipesQ = query(
-          collection(db, 'recipes'),
-          where('createdAt', '>=', since),
-          where('approved', '==', true)
-        );
-        recipesSnap = await getDocs(recipesQ);
-      } catch (e) {
-        console.error('Failed to fetch recipes:', e);
-        setLoading(false);
-        return;
-      }
-      const recipeCounts = {};
-      recipesSnap.forEach(doc => {
-        const data = doc.data();
-        if (Array.isArray(data.productIds)) {
-          data.productIds.forEach(pid => {
-            recipeCounts[pid] = (recipeCounts[pid] || 0) + 1;
-          });
+        if (!cancelled) {
+          setTrending(t);
+          setFavorites(f);
         }
-      });
-
-      const productScores = {};
-      const allProductIds = Array.from(new Set([
-        ...Object.keys(reviewCounts),
-        ...Object.keys(recipeCounts)
-      ]));
-      allProductIds.forEach(pid => {
-        productScores[pid] = (reviewCounts[pid] || 0) * 2 + (recipeCounts[pid] || 0);
-      });
-
-      const productDetails = [];
-      for (let i = 0; i < allProductIds.length; i += 30) {
-        const chunk = allProductIds.slice(i, i + 30);
-        const snap = await getDocs(
-          query(collection(db, 'products'), where(documentId(), 'in', chunk))
-        );
-        snap.forEach(d => {
-          productDetails.push({
-            id: d.id,
-            ...d.data(),
-            score: productScores[d.id],
-            reviewCount: reviewCounts[d.id] || 0,
-            recipeCount: recipeCounts[d.id] || 0,
-          });
-        });
+      } catch (e) {
+        console.error('Failed to load trending:', e);
+        if (!cancelled) setError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      const trending = productDetails.sort((a, b) => b.score - a.score).slice(0, 12);
-      setTrendingProducts(trending);
-      setLoading(false);
-    }
-    fetchTrending();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  const medal = ['bg-amber-400 text-amber-950', 'bg-stone-300 text-stone-800', 'bg-orange-300 text-orange-950'];
 
   return (
     <div className="page">
@@ -111,7 +161,7 @@ export default function TrendingPage() {
           <h1 className="page-title">Trending</h1>
         </div>
         <p className="text-ink-muted mb-5 sm:mb-8">
-          Products getting the most love in the last 14 days.
+          Products getting the most love in the last {WINDOW_DAYS} days.
         </p>
 
         {loading ? (
@@ -126,57 +176,61 @@ export default function TrendingPage() {
               </li>
             ))}
           </ul>
-        ) : trendingProducts.length === 0 ? (
+        ) : error ? (
           <div className="card p-8 text-center">
             <EmptyIcon icon={Flame} />
-            <p className="text-ink-muted">No trending products found for the last 14 days.</p>
+            <p className="text-ink-muted">Couldn't load trending products. Please refresh to try again.</p>
           </div>
         ) : (
-          <ol className="space-y-3">
-            {trendingProducts.map((product, idx) => (
-              <li key={product.id}>
-                <Link
-                  to={`/products/${product.id}`}
-                  className="card p-3 flex items-center gap-3 sm:gap-4 active:scale-[0.99] transition sm:hover:shadow-lift"
-                >
-                  <div className="relative shrink-0">
-                    <img
-                      src={product.thumbnailUrls?.[0] || product.images?.[0] || product.image || ''}
-                      alt=""
-                      loading={idx < 4 ? 'eager' : 'lazy'}
-                      className="w-16 h-16 sm:w-20 sm:h-20 object-cover rounded-xl bg-cream-100"
-                    />
-                    <span
-                      className={`absolute -top-2 -left-2 w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center ring-2 ring-white ${
-                        medal[idx] || 'bg-brand-800 text-white'
-                      }`}
-                    >
-                      {idx + 1}
-                    </span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold leading-snug line-clamp-2">{product.name}</div>
-                    <div className="text-xs text-ink-faint mt-0.5">{product.category}</div>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
-                      {product.reviewCount > 0 && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">
-                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                          {product.reviewCount} high review{product.reviewCount === 1 ? '' : 's'}
-                        </span>
-                      )}
-                      {product.recipeCount > 0 && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-50 text-green-800">
-                          <BookOpen className="w-3 h-3" />
-                          {product.recipeCount} new recipe{product.recipeCount === 1 ? '' : 's'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-ink-faint shrink-0" />
-                </Link>
-              </li>
-            ))}
-          </ol>
+          <>
+            {trending.length > 0 ? (
+              <ol className="space-y-3">
+                {trending.map((product, idx) => (
+                  <ProductRow key={product.id} product={product} rank={idx} eager={idx < 4}>
+                    {product.recentReviews > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">
+                        <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                        {product.recentReviews} high review{product.recentReviews === 1 ? '' : 's'}
+                      </span>
+                    )}
+                    {product.recentRecipes > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-50 text-green-800">
+                        <BookOpen className="w-3 h-3" />
+                        {product.recentRecipes} new recipe{product.recentRecipes === 1 ? '' : 's'}
+                      </span>
+                    )}
+                  </ProductRow>
+                ))}
+              </ol>
+            ) : (
+              <div className="card p-6 text-center">
+                <p className="text-ink-muted">Nothing new is trending this week.</p>
+              </div>
+            )}
+
+            {favorites.length > 0 && (
+              <section className="mt-10">
+                <div className="flex items-center gap-2 mb-1">
+                  <Trophy className="w-5 h-5 text-amber-600" />
+                  <h2 className="section-title">All-time favorites</h2>
+                </div>
+                <p className="text-sm text-ink-muted mb-4">The community's highest-rated products.</p>
+                <ul className="space-y-3">
+                  {favorites.map((product, idx) => (
+                    <ProductRow key={product.id} product={product} eager={trending.length + idx < 4}>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">
+                        <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                        {Number(product.avgRating).toFixed(1)}
+                      </span>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-cream-100 text-ink-muted">
+                        {product.reviewCount} review{product.reviewCount === 1 ? '' : 's'}
+                      </span>
+                    </ProductRow>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
         )}
       </main>
       <Footer />
