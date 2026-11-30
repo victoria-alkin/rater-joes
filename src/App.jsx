@@ -33,8 +33,8 @@ const HERO_CREAM = "#f6f0e0";
 // Mobile produce strip crop: the image is pinned to the right edge (bread bag,
 // broccoli, grapefruit side), scaled so the strip shows the band from ~10% to
 // ~38% of the image height (the fruit in the top row).
-const HERO_STRIP_SCALE = "360%"; // image height relative to the strip
-const HERO_STRIP_TOP = "-36%"; // = -10% of the image height, as % of the strip
+const HERO_STRIP_SCALE = "385%"; // image height relative to the strip
+const HERO_STRIP_TOP = "-38.5%"; // = -10% of the image height, as % of the strip
 
 // Quick-link tiles: text only, each on a soft tint
 const quickLinks = [

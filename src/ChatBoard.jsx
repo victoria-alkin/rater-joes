@@ -651,7 +651,8 @@ export default function ChatBoard() {
               const postLikes = likes[post.id] || [];
               const liked = !!user && postLikes.includes(user.uid);
               const likerNames = postLikes.map((uid) => likerName(uid, likerNicknames));
-              const images = post.images || [];
+              // Early posts (Apr 2025) stored a single photo in "image"; later ones use "images"
+              const images = post.images?.length ? post.images : post.image ? [post.image] : [];
               const canDelete = !!user && (isAdmin || user.uid === post.userId);
 
               return (
@@ -671,7 +672,7 @@ export default function ChatBoard() {
                     </div>
                     {canDelete && (
                       <button
-                        onClick={() => deletePost(post.id, post.images)}
+                        onClick={() => deletePost(post.id, images)}
                         className="w-9 h-9 rounded-full flex items-center justify-center text-ink-faint hover:text-red-700 hover:bg-red-50"
                         aria-label="Delete post"
                         title="Delete post"
