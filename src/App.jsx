@@ -7,7 +7,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
 import { Link } from "react-router-dom";
-import { Search, X, ChevronRight, LayoutGrid } from "lucide-react";
+import { Search, X, ChevronRight, LayoutGrid, ArrowRight } from "lucide-react";
 import "./index.css";
 
 import { useAuth } from "./AuthContext";
@@ -18,13 +18,6 @@ import groceriesImage from "./assets/groceries.webp";
 import ProductCard from "./ProductCard";
 import NewActivityWindow from "./NewActivityWindow";
 import usePageTracking from "./usePageTracking";
-import { getCurrentSeason } from "./seasons";
-import tileNew from "./assets/tiles/new.webp";
-import tileTrending from "./assets/tiles/trending.webp";
-import tileWinter from "./assets/tiles/winter.webp";
-import tileSpring from "./assets/tiles/spring.webp";
-import tileSummer from "./assets/tiles/summer.webp";
-import tileFall from "./assets/tiles/fall.webp";
 
 // Helper to slugify category names for URLs
 function slugifyCategory(category) {
@@ -36,16 +29,32 @@ function slugifyCategory(category) {
 
 // Background color of the hero artwork, so the mobile hero blends into it
 const HERO_CREAM = "#f6f0e0";
-// How far (as % of the image width) to slide the produce strip left on phones
-const HERO_MOBILE_SHIFT = 4;
+// Mobile produce strip crop: the image is pinned to the right edge (bread bag,
+// broccoli, grapefruit side), scaled so the strip shows the band from ~13% to
+// ~36% of the image height (the fruit in the top row).
+const HERO_STRIP_SCALE = "433%"; // image height relative to the strip
+const HERO_STRIP_TOP = "-56%"; // = -13% of the image height, as % of the strip
 
-// Small pre-cropped artwork for the quick-link tiles (seasonal one follows the calendar)
-const seasonTiles = { Winter: tileWinter, Spring: tileSpring, Summer: tileSummer, Fall: tileFall };
-
+// Quick-link tiles: text only, each on a soft tint
 const quickLinks = [
-  { to: "/new-arrivals", label: "New", sub: "Just added", image: tileNew },
-  { to: "/seasonal", label: "Seasonal", sub: "Limited time", image: seasonTiles[getCurrentSeason()] },
-  { to: "/trending", label: "Trending", sub: "Top this week", image: tileTrending },
+  {
+    to: "/new-arrivals",
+    label: "New",
+    sub: "Just added",
+    tone: "bg-brand-50 border-brand-100 text-brand-800",
+  },
+  {
+    to: "/seasonal",
+    label: "Seasonal",
+    sub: "Limited time",
+    tone: "bg-[#eef3e7] border-[#dce7d0] text-[#3d5a2c]",
+  },
+  {
+    to: "/trending",
+    label: "Trending",
+    sub: "Top this week",
+    tone: "bg-amber-50 border-amber-100 text-amber-800",
+  },
 ];
 
 export default function App() {
@@ -163,8 +172,8 @@ export default function App() {
             <img
               src={groceriesImage}
               alt=""
-              className="absolute top-0 left-0 w-auto max-w-none"
-              style={{ height: "250%", transform: `translateX(-${HERO_MOBILE_SHIFT}%)` }}
+              className="absolute right-0 w-auto max-w-none"
+              style={{ height: HERO_STRIP_SCALE, top: HERO_STRIP_TOP }}
               fetchpriority="high"
             />
             {/* Soften the top edge into the cream background */}
@@ -249,23 +258,17 @@ export default function App() {
           <>
             {/* ───── Quick links ───── */}
             <div className="container-page mt-5 grid grid-cols-3 gap-2 sm:gap-3 max-w-2xl sm:mx-0 lg:mx-auto lg:max-w-6xl">
-              {quickLinks.map(({ to, label, sub, image }) => (
+              {quickLinks.map(({ to, label, sub, tone }) => (
                 <Link
                   key={to}
                   to={to}
-                  className="group card overflow-hidden flex flex-col sm:flex-row sm:min-h-[76px] active:scale-[0.97] transition sm:hover:shadow-lift"
+                  className={`group rounded-2xl border ${tone} px-3 py-3 sm:px-5 sm:py-4 flex flex-col justify-between min-h-[76px] active:scale-[0.97] transition sm:hover:shadow-lift`}
                 >
-                  <span className="relative block h-16 sm:h-auto sm:w-32 shrink-0 overflow-hidden bg-cream-100">
-                    <img
-                      src={image}
-                      alt=""
-                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 sm:group-hover:scale-105"
-                    />
+                  <span className="flex items-start justify-between gap-1">
+                    <span className="font-display text-[17px] sm:text-xl font-semibold leading-tight">{label}</span>
+                    <ArrowRight className="w-4 h-4 mt-1 shrink-0 opacity-60 transition-transform sm:group-hover:translate-x-0.5" />
                   </span>
-                  <span className="block px-3 py-2 sm:px-4 sm:py-3 sm:self-center">
-                    <span className="block text-sm sm:text-base font-semibold leading-tight">{label}</span>
-                    <span className="block text-[11px] sm:text-xs text-ink-muted">{sub}</span>
-                  </span>
+                  <span className="block text-[11px] sm:text-xs text-ink-muted mt-1">{sub}</span>
                 </Link>
               ))}
             </div>
