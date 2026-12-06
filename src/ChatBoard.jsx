@@ -24,6 +24,7 @@ import {
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
+import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
 import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
 import Navbar from "./Navbar";
@@ -601,12 +602,13 @@ export default function ChatBoard() {
                     <ImagePlus className="w-4 h-4" /> Photo
                     <input
                       type="file"
-                      accept="image/*"
+                      accept={IMAGE_ACCEPT}
                       className="sr-only"
-                      onChange={(e) => {
-                        const file = e.target.files[0];
-                        if (file) handlePostImageChange(newPostImages.length - 1, file);
+                      onChange={async (e) => {
+                        const picked = e.target.files[0];
                         e.target.value = "";
+                        const file = await toBrowserImage(picked);
+                        if (file) handlePostImageChange(newPostImages.length - 1, file);
                       }}
                     />
                   </label>

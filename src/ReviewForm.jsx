@@ -2,6 +2,7 @@ import { useState } from "react";
 import { notify } from "./feedback";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
+import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db, getStorage } from "./firebase";
 import { useParams } from "react-router-dom";
@@ -191,8 +192,11 @@ export default function ReviewForm({ onSubmit }) {
                     Add
                     <input
                       type="file"
-                      accept="image/*"
-                      onChange={(e) => e.target.files[0] && handleImageChange(index, e.target.files[0])}
+                      accept={IMAGE_ACCEPT}
+                      onChange={async (e) => {
+                        const file = await toBrowserImage(e.target.files[0]);
+                        if (file) handleImageChange(index, file);
+                      }}
                       className="sr-only"
                     />
                   </label>

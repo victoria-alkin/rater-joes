@@ -12,6 +12,7 @@
     "date-fns": "^4.1.0",
     "emailjs-com": "^3.2.0",
     "firebase": "^11.6.0",
+    "heic-to": "^1.6.7",
     "lucide-react": "^0.487.0",
     "react": "^18.2.0",
     "react-cropper": "^2.3.3",

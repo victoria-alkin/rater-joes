@@ -9,6 +9,7 @@ import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
 import Cropper from "react-cropper";
 import "./assets/cropper.css";
+import { toBrowserImages, IMAGE_ACCEPT } from "./utils/toBrowserImage";
 
 export default function PhotoPicker({ files, onChange, max = 8, label = "Add photos" }) {
   const inputRef = useRef(null);
@@ -20,9 +21,16 @@ export default function PhotoPicker({ files, onChange, max = 8, label = "Add pho
   const urls = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
 
-  const addFiles = (list) => {
-    const picked = Array.from(list || []).filter((f) => f.type.startsWith("image/"));
-    if (picked.length) onChange([...files, ...picked].slice(0, max));
+  const [converting, setConverting] = useState(false);
+
+  const addFiles = async (list) => {
+    setConverting(true);
+    try {
+      const picked = await toBrowserImages(list);
+      if (picked.length) onChange([...files, ...picked].slice(0, max));
+    } finally {
+      setConverting(false);
+    }
   };
 
   const remove = (i) => onChange(files.filter((_, idx) => idx !== i));
@@ -99,10 +107,13 @@ export default function PhotoPicker({ files, onChange, max = 8, label = "Add pho
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="aspect-square rounded-xl border-2 border-dashed border-cream-200 bg-white flex flex-col items-center justify-center gap-1.5 text-ink-muted hover:border-brand-300 hover:text-brand-800 active:scale-[0.98] transition"
+            disabled={converting}
+            className="aspect-square rounded-xl border-2 border-dashed border-cream-200 bg-white flex flex-col items-center justify-center gap-1.5 text-ink-muted hover:border-brand-300 hover:text-brand-800 active:scale-[0.98] transition disabled:opacity-60"
           >
-            <ImagePlus className="w-6 h-6" />
-            <span className="text-xs font-semibold">{files.length ? "Add more" : label}</span>
+            <ImagePlus className={`w-6 h-6 ${converting ? "animate-pulse" : ""}`} />
+            <span className="text-xs font-semibold">
+              {converting ? "Preparing…" : files.length ? "Add more" : label}
+            </span>
           </button>
         )}
       </div>
@@ -110,7 +121,7 @@ export default function PhotoPicker({ files, onChange, max = 8, label = "Add pho
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept={IMAGE_ACCEPT}
         multiple
         className="sr-only"
         onChange={(e) => {

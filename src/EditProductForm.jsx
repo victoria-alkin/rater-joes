@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Crop, X } from "lucide-react";
 import { addDoc, collection, serverTimestamp, doc, updateDoc } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
+import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
 import { db, getStorage } from "./firebase";
 import categories from "./categories";
 import { useAuth } from "./AuthContext";
@@ -229,8 +230,11 @@ function EditProductForm({ product, onCancel, onSave }) {
                 )}
                 <input
                   type="file"
-                  accept="image/*"
-                  onChange={(e) => handleNewImageChange(index, e.target.files[0])}
+                  accept={IMAGE_ACCEPT}
+                  onChange={async (e) => {
+                    const file = await toBrowserImage(e.target.files[0]);
+                    if (file) handleNewImageChange(index, file);
+                  }}
                   className="field"
                 />
                 {file && (

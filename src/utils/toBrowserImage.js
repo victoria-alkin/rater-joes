@@ -1,0 +1,40 @@
+/**
+ * iPhone photos are often HEIC. Most browsers (Chrome, Firefox, Edge) can't
+ * display or resize HEIC, and on Windows the file often has no MIME type at
+ * all. Convert HEIC/HEIF to JPEG right when it's picked so previews, cropping,
+ * shrinking and the uploaded file all just work. Other files pass through.
+ *
+ * The converter (~1 MB) is loaded only when a HEIC file is actually picked.
+ * Returns null if the file isn't an image or conversion fails.
+ */
+import { notify } from "../feedback";
+
+/** For <input type="file" accept={IMAGE_ACCEPT}> so HEIC shows up in file dialogs. */
+export const IMAGE_ACCEPT = "image/*,.heic,.heif";
+
+const HEIC_RE = /\.(heic|heif)$/i;
+
+export function looksLikeHeic(file) {
+  return /^image\/hei[cf]/i.test(file?.type || "") || HEIC_RE.test(file?.name || "");
+}
+
+export default async function toBrowserImage(file) {
+  if (!file) return null;
+  if (!looksLikeHeic(file)) return file.type.startsWith("image/") ? file : null;
+  try {
+    const { heicTo } = await import("heic-to");
+    const blob = await heicTo({ blob: file, type: "image/jpeg", quality: 0.9 });
+    const name = HEIC_RE.test(file.name) ? file.name.replace(HEIC_RE, ".jpg") : `${file.name || "photo"}.jpg`;
+    return new File([blob], name, { type: "image/jpeg", lastModified: file.lastModified });
+  } catch (err) {
+    console.error("HEIC conversion failed:", err);
+    notify("Sorry, that photo couldn't be opened. Try saving it as a JPEG first.", "error");
+    return null;
+  }
+}
+
+/** Convert a list of picked files, dropping any that aren't usable images. */
+export async function toBrowserImages(list) {
+  const out = await Promise.all(Array.from(list || []).map(toBrowserImage));
+  return out.filter(Boolean);
+}

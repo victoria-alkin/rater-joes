@@ -3,6 +3,7 @@ import { notify, confirmDialog } from "./feedback";
 import { X } from "lucide-react";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
+import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
 import { collection, updateDoc, doc, getDoc, addDoc, deleteDoc, getDocs, serverTimestamp } from "firebase/firestore";
 import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
@@ -224,8 +225,11 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
                 <input
                   key={`${index}-${inputKey}`}
                   type="file"
-                  accept="image/*"
-                  onChange={(e) => handleImageChange(index, e.target.files[0])}
+                  accept={IMAGE_ACCEPT}
+                  onChange={async (e) => {
+                    const file = await toBrowserImage(e.target.files[0]);
+                    if (file) handleImageChange(index, file);
+                  }}
                   className="field"
                 />
                 {file && (

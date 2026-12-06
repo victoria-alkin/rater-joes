@@ -11,6 +11,7 @@ import {
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
+import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
 import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
 import Navbar from "./Navbar";
@@ -370,8 +371,8 @@ export default function EditRecipeForm() {
                     )}
                     <input
                       type="file"
-                      accept="image/*"
-                      onChange={(e) => handleImageChange(index, e.target.files[0])}
+                      accept={IMAGE_ACCEPT}
+                      onChange={async (e) => handleImageChange(index, await toBrowserImage(e.target.files[0]))}
                       className="field max-w-xs"
                     />
                     {file && (
