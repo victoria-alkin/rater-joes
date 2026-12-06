@@ -8,6 +8,7 @@
  * Returns null if the file isn't an image or conversion fails.
  */
 import { notify } from "../feedback";
+import shrinkImage from "./shrinkImage";
 
 /** For <input type="file" accept={IMAGE_ACCEPT}> so HEIC shows up in file dialogs. */
 export const IMAGE_ACCEPT = "image/*,.heic,.heif";
@@ -18,14 +19,16 @@ export function looksLikeHeic(file) {
   return /^image\/hei[cf]/i.test(file?.type || "") || HEIC_RE.test(file?.name || "");
 }
 
+// Also shrinks the photo right away, so previews/cropping are lighter and the
+// Submit button only has to upload.
 export default async function toBrowserImage(file) {
   if (!file) return null;
-  if (!looksLikeHeic(file)) return file.type.startsWith("image/") ? file : null;
+  if (!looksLikeHeic(file)) return file.type.startsWith("image/") ? shrinkImage(file) : null;
   try {
     const { heicTo } = await import("heic-to");
     const blob = await heicTo({ blob: file, type: "image/jpeg", quality: 0.9 });
     const name = HEIC_RE.test(file.name) ? file.name.replace(HEIC_RE, ".jpg") : `${file.name || "photo"}.jpg`;
-    return new File([blob], name, { type: "image/jpeg", lastModified: file.lastModified });
+    return shrinkImage(new File([blob], name, { type: "image/jpeg", lastModified: file.lastModified }));
   } catch (err) {
     console.error("HEIC conversion failed:", err);
     notify("Sorry, that photo couldn't be opened. Try saving it as a JPEG first.", "error");

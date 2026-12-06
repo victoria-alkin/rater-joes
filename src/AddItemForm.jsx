@@ -96,27 +96,31 @@ export default function AddItemForm() {
     setUploadProgress(0);
     try {
       const storage = await getStorage();
+      // Photos were already shrunk when picked, so this is normally instant
       const files = await Promise.all(photos.map((f) => shrinkImage(f)));
       const totalBytes = files.reduce((sum, f) => sum + f.size, 0) || 1;
-      let doneBytes = 0;
-      const imageUrls = [];
+      const sent = files.map(() => 0);
 
-      // Upload one at a time so the progress bar is meaningful and order is kept
-      for (const file of files) {
-        const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
-        const imageRef = ref(storage, `product-images/${uniqueSuffix}-${file.name || "photo.jpg"}`);
-        const task = uploadBytesResumable(imageRef, file);
-        await new Promise((resolve, reject) => {
-          task.on(
-            "state_changed",
-            (snap) => setUploadProgress(Math.min(1, (doneBytes + snap.bytesTransferred) / totalBytes)),
-            reject,
-            resolve
-          );
-        });
-        doneBytes += file.size;
-        imageUrls.push(await getDownloadURL(task.snapshot.ref));
-      }
+      // Upload all photos at once; Promise.all keeps them in the chosen order
+      const imageUrls = await Promise.all(
+        files.map(async (file, i) => {
+          const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+          const imageRef = ref(storage, `product-images/${uniqueSuffix}-${file.name || "photo.jpg"}`);
+          const task = uploadBytesResumable(imageRef, file);
+          await new Promise((resolve, reject) => {
+            task.on(
+              "state_changed",
+              (snap) => {
+                sent[i] = snap.bytesTransferred;
+                setUploadProgress(Math.min(1, sent.reduce((a, b) => a + b, 0) / totalBytes));
+              },
+              reject,
+              resolve
+            );
+          });
+          return getDownloadURL(task.snapshot.ref);
+        })
+      );
 
       await addDoc(collection(db, "products"), {
         name: name.trim(),
