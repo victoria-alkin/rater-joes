@@ -143,7 +143,7 @@ export default function AddItemForm() {
     }
   };
 
-  const canSubmit = name.trim() && description.trim() && category && !loading;
+  const canSubmit = name.trim() && category && !loading;
 
   let content;
   if (!authReady) {
@@ -262,7 +262,7 @@ export default function AddItemForm() {
         </FormSection>
 
         <FormSection title="Description">
-          <Field label="What is it?" htmlFor="product-description" help="A sentence or two about the product.">
+          <Field label="What is it?" optional htmlFor="product-description" help="A sentence or two about the product.">
             <textarea
               id="product-description"
               placeholder="e.g. A crunchy seasoning blend with sesame, garlic and sea salt."
@@ -270,7 +270,6 @@ export default function AddItemForm() {
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              required
             />
           </Field>
         </FormSection>

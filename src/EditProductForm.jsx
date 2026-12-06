@@ -21,7 +21,7 @@ function EditProductForm({ product, onCancel, onSave }) {
   const [category, setCategory] = useState(product.category);
   const [existingImages, setExistingImages] = useState(product.images || []);
   const [newImageFiles, setNewImageFiles] = useState([null]);
-  const [description, setDescription] = useState(product.description);
+  const [description, setDescription] = useState(product.description || "");
   const [isSeasonal, setIsSeasonal] = useState(product.seasonal || false);
   const [season, setSeason] = useState(product.season || "Winter");
   const [isNew, setIsNew] = useState(product.newUntil ? true : false);
@@ -293,7 +293,7 @@ function EditProductForm({ product, onCancel, onSave }) {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             className="field"
-            required
+            placeholder="Description (optional)"
           />
 
           <div className="flex items-center gap-2">
