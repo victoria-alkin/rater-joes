@@ -102,7 +102,7 @@ const categoryAssets = {
     footerImage: saucesdipsandspreadsFooter,
     thumbnailImage: saucesdipsandspreadsThumb,
   },
-  "Drinks": {
+  "Beverages": {
     headerImage: drinksHeader,
     footerImage: drinksFooter,
     thumbnailImage: drinksThumb,

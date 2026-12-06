@@ -1,4 +1,4 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import EmptyIcon from "./EmptyIcon";
 import { useEffect, useState } from "react";
 import { Search, Plus, ChevronLeft, ShoppingBasket } from "lucide-react";
@@ -21,6 +21,9 @@ function slugifyCategory(category) {
 // Build a map from slug to display name
 const slugToCategory = Object.fromEntries(categories.map(cat => [slugifyCategory(cat), cat]));
 
+// Renamed categories: old URL slug -> new slug, so shared links keep working
+const renamedSlugs = { drinks: "beverages" };
+
 export default function CategoryPage() {
   const { categoryName } = useParams();
   const [products, setProducts] = useState([]);
@@ -29,6 +32,10 @@ export default function CategoryPage() {
   const [loading, setLoading] = useState(true);
 
   const slug = decodeURIComponent(categoryName);
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (renamedSlugs[slug]) navigate(`/category/${renamedSlugs[slug]}`, { replace: true });
+  }, [slug, navigate]);
   const displayCategory = slugToCategory[slug] || null;
   const validCategory = !!displayCategory;
   const assets = categoryAssets[displayCategory] || {};
