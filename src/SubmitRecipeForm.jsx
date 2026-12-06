@@ -8,7 +8,7 @@ import shrinkImage from "./utils/shrinkImage";
 import { useAuth } from "./AuthContext";
 import RecipeCategoryPicker from "./RecipeCategoryPicker";
 import PhotoPicker from "./PhotoPicker";
-import { FormSection, Field, Toggle } from "./FormBits";
+import { FormSection, Field, FieldError, Toggle, ERROR_INPUT, checkRequired } from "./FormBits";
 import { notify } from "./feedback";
 
 const STEPS_PLACEHOLDER = `Ingredients:
@@ -37,6 +37,7 @@ export default function SubmitRecipeForm() {
   const [includeName, setIncludeName] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submissionSuccess, setSubmissionSuccess] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -52,7 +53,16 @@ export default function SubmitRecipeForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!user || !title.trim() || !steps.trim() || submitting) return;
+    if (!user || submitting) return;
+    setShowErrors(true);
+    const ok = checkRequired(
+      [
+        { id: "recipe-title", label: "Recipe name", missing: !title.trim() },
+        { id: "recipe-steps", label: "Ingredients & steps", missing: !steps.trim() },
+      ],
+      notify
+    );
+    if (!ok) return;
     setSubmitting(true);
     try {
       const storage = await getStorage();
@@ -91,6 +101,7 @@ export default function SubmitRecipeForm() {
 
   const handleResetForm = () => {
     setSubmissionSuccess(false);
+    setShowErrors(false);
     setTitle("");
     setDescription("");
     setSteps("");
@@ -116,13 +127,17 @@ export default function SubmitRecipeForm() {
     );
   }
 
+  // Errors only show after a submit attempt, and clear as fields get filled
+  const titleError = showErrors && !title.trim();
+  const stepsError = showErrors && !steps.trim();
+
   const q = searchQuery.trim().toLowerCase();
   const productMatches = q
     ? products.filter((p) => p.name?.toLowerCase().includes(q) && !selectedProducts.includes(p.id)).slice(0, 8)
     : [];
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div className="mb-2">
         <h1 className="page-title">Share a recipe</h1>
         <p className="text-ink-muted mt-1">
@@ -131,15 +146,15 @@ export default function SubmitRecipeForm() {
       </div>
 
       <FormSection title="The basics">
-        <Field label="Recipe name" htmlFor="recipe-title">
+        <Field label="Recipe name" htmlFor="recipe-title" error={titleError}>
           <input
             id="recipe-title"
             type="text"
             placeholder="e.g. Oven-cooked Sweet Potato"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="input"
-            required
+            className={`input ${titleError ? ERROR_INPUT : ""}`}
+            aria-invalid={titleError || undefined}
           />
         </Field>
         <Field label="Short description" optional htmlFor="recipe-description">
@@ -160,14 +175,16 @@ export default function SubmitRecipeForm() {
         hint={'Start each line with "-" and use "Ingredients:" and "Steps:" as headings. They\'ll show as a list and numbered steps.'}
       >
         <textarea
+          id="recipe-steps"
           aria-label="Ingredients and steps"
           placeholder={STEPS_PLACEHOLDER}
           value={steps}
           onChange={(e) => setSteps(e.target.value)}
-          className="input h-auto py-3 min-h-[220px] resize-y font-sans"
+          className={`input h-auto py-3 min-h-[220px] resize-y font-sans ${stepsError ? ERROR_INPUT : ""}`}
           rows={10}
-          required
+          aria-invalid={stepsError || undefined}
         />
+        {stepsError && <FieldError>Ingredients & steps are required.</FieldError>}
       </FormSection>
 
       <FormSection title="Trader Joe's products used" hint="Tag the products so people can find this recipe from their pages.">
@@ -247,7 +264,7 @@ export default function SubmitRecipeForm() {
 
       <button
         type="submit"
-        disabled={!title.trim() || !steps.trim() || submitting}
+        disabled={submitting}
         className="btn-primary w-full h-12 text-base"
       >
         {submitting ? "Submitting…" : "Submit for review"}

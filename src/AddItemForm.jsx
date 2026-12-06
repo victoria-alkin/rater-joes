@@ -13,7 +13,7 @@ import { addMonths } from "date-fns";
 import PhotoPicker from "./PhotoPicker";
 import EmptyIcon from "./EmptyIcon";
 import shrinkImage from "./utils/shrinkImage";
-import { FormSection, Field, Toggle } from "./FormBits";
+import { FormSection, Field, Toggle, ERROR_INPUT, checkRequired } from "./FormBits";
 
 const SEASONS = ["Winter", "Spring", "Summer", "Fall"];
 
@@ -41,6 +41,7 @@ export default function AddItemForm() {
   const [loading, setLoading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [submitted, setSubmitted] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
 
   // Load existing product names once (not on every keystroke)
   useEffect(() => {
@@ -75,6 +76,7 @@ export default function AddItemForm() {
 
   const resetForm = () => {
     setSubmitted(false);
+    setShowErrors(false);
     setName("");
     setCategory(initialCategory);
     setPhotos([]);
@@ -88,10 +90,15 @@ export default function AddItemForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (loading) return;
-    if (!category) {
-      notify("Please choose a category.", "error");
-      return;
-    }
+    setShowErrors(true);
+    const ok = checkRequired(
+      [
+        { id: "product-name", label: "Product name", missing: !name.trim() },
+        { id: "product-category", label: "Category", missing: !category },
+      ],
+      notify
+    );
+    if (!ok) return;
     setLoading(true);
     setUploadProgress(0);
     try {
@@ -147,7 +154,9 @@ export default function AddItemForm() {
     }
   };
 
-  const canSubmit = name.trim() && category && !loading;
+  // Errors only show after a submit attempt, and clear as fields get filled
+  const nameError = showErrors && !name.trim();
+  const categoryError = showErrors && !category;
 
   let content;
   if (!authReady) {
@@ -185,7 +194,7 @@ export default function AddItemForm() {
     );
   } else {
     content = (
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div className="mb-2">
           <h1 className="page-title">Add a product</h1>
           <p className="text-ink-muted mt-1">
@@ -194,16 +203,16 @@ export default function AddItemForm() {
         </div>
 
         <FormSection title="Basics">
-          <Field label="Product name" htmlFor="product-name">
+          <Field label="Product name" htmlFor="product-name" error={nameError}>
             <input
               id="product-name"
               type="text"
               placeholder="e.g. Everything but the Bagel Seasoning"
-              className="input"
+              className={`input ${nameError ? ERROR_INPUT : ""}`}
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="off"
-              required
+              aria-invalid={nameError || undefined}
             />
           </Field>
 
@@ -245,13 +254,13 @@ export default function AddItemForm() {
             </div>
           )}
 
-          <Field label="Category" htmlFor="product-category">
+          <Field label="Category" htmlFor="product-category" error={categoryError}>
             <select
               id="product-category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="input"
-              required
+              className={`input ${categoryError ? ERROR_INPUT : ""}`}
+              aria-invalid={categoryError || undefined}
             >
               <option value="" disabled>Choose a category…</option>
               {categories.map((cat) => (
@@ -326,7 +335,7 @@ export default function AddItemForm() {
             </div>
           </div>
         ) : (
-          <button type="submit" disabled={!canSubmit} className="btn-primary w-full h-12 text-base">
+          <button type="submit" className="btn-primary w-full h-12 text-base">
             Submit for review
           </button>
         )}
