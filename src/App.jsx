@@ -277,7 +277,7 @@ export default function App() {
         ) : (
           <>
             {/* ───── Quick links ───── */}
-            <div className="container-page mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 max-w-2xl sm:mx-0 lg:mx-auto lg:max-w-6xl">
+            <div className="container-page mt-4 sm:mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 max-w-2xl sm:mx-0 lg:mx-auto lg:max-w-6xl">
               {quickLinks.map(({ to, label, sub, tone }) => (
                 <Link
                   key={to}
@@ -294,8 +294,8 @@ export default function App() {
             </div>
 
             {/* ───── Category chips (sticky) ───── */}
-            <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-16 z-30 mt-5 bg-cream/90 backdrop-blur border-b border-cream-200/70">
-              <div className="container-page flex gap-2 overflow-x-auto no-scrollbar py-2.5">
+            <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-16 z-30 mt-3 sm:mt-5 bg-cream/90 backdrop-blur border-b border-cream-200/70">
+              <div className="container-page flex gap-2 overflow-x-auto no-scrollbar py-2 sm:py-2.5">
                 <Link to="/categories" className="chip chip-active shrink-0">
                   <LayoutGrid className="w-4 h-4" /> All
                 </Link>
@@ -308,7 +308,7 @@ export default function App() {
             </div>
 
             {/* ───── Category rows ───── */}
-            <div className="mt-4 space-y-8 sm:space-y-12">
+            <div className="mt-3 sm:mt-4 space-y-6 sm:space-y-12">
               {loading
                 ? [0, 1, 2].map((i) => <RowSkeleton key={i} />)
                 : visibleCategories.map((cat, catIndex) => (
@@ -336,7 +336,7 @@ function CategoryRow({ title, products, isFirst = false }) {
 
   return (
     <section id={`cat-${slug}`} className="scroll-mt-32 lg:scroll-mt-36">
-      <div className="container-page flex items-end justify-between mb-3">
+      <div className="container-page flex items-end justify-between mb-2 sm:mb-3">
         <h2 className="section-title">{title}</h2>
         <Link
           to={`/category/${slug}`}
