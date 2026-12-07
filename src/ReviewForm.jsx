@@ -2,6 +2,7 @@ import { useState } from "react";
 import { notify } from "./feedback";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
+import { MentionInput, addTag, tagsInText } from "./ProductMentions";
 import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db, getStorage } from "./firebase";
@@ -11,6 +12,7 @@ import { Star, ImagePlus, X, PenLine, ChevronDown } from "lucide-react";
 
 export default function ReviewForm({ onSubmit }) {
   const [text, setText] = useState("");
+  const [tags, setTags] = useState([]);
   const [rating, setRating] = useState(5);
   const [includeName, setIncludeName] = useState(true);
   const [imageInputs, setImageInputs] = useState([null]);
@@ -60,6 +62,7 @@ export default function ReviewForm({ onSubmit }) {
       const reviewRef = await addDoc(collection(db, "reviews"), {
         productId,
         text: text.trim(),
+        taggedProducts: tagsInText(text, tags),
         rating,
         includeName,
         nickname: includeName ? nickname : null,
@@ -88,6 +91,7 @@ export default function ReviewForm({ onSubmit }) {
 
       onSubmit?.();
       setText("");
+      setTags([]);
       setRating(5);
       setIncludeName(true);
       setImageInputs([null]);
@@ -153,10 +157,12 @@ export default function ReviewForm({ onSubmit }) {
             <label htmlFor="review-text" className="block text-sm font-medium mb-1.5">
               Your review <span className="text-ink-faint font-normal">(optional)</span>
             </label>
-            <textarea
+            <MentionInput
+              as="textarea"
               id="review-text"
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={setText}
+              onTag={(p) => setTags((prev) => addTag(prev, p))}
               placeholder="What did you think? Would you buy it again?"
               rows={4}
               className="input h-auto py-3 resize-y min-h-[110px]"

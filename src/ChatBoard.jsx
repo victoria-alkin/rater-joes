@@ -35,6 +35,7 @@ import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
 import EmptyIcon from "./EmptyIcon";
+import { MentionInput, ProductMentionText, addTag, tagsInText } from "./ProductMentions";
 
 // How many of the newest comments to show before "View all"
 const COMMENT_PREVIEW = 2;
@@ -55,29 +56,6 @@ function formatTimestamp(timestamp) {
   if (days < 7) return `${days}d`;
 
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-}
-
-function renderPostText(text, taggedProducts) {
-  // Turn [Product Name] into a link when it matches a tagged product
-  return (text || "").split(/(\[[^\]]+\])/g).map((part, i) => {
-    const match = part.match(/^\[(.+)\]$/);
-    if (match) {
-      const name = match[1];
-      const product = (taggedProducts || []).find((p) => p.name === name);
-      if (product) {
-        return (
-          <Link
-            key={i}
-            to={`/products/${product.id}`}
-            className="font-semibold text-brand-800 hover:underline"
-          >
-            {product.name}
-          </Link>
-        );
-      }
-    }
-    return part;
-  });
 }
 
 function Avatar({ name, size = "w-10 h-10 text-sm" }) {
@@ -337,11 +315,12 @@ export default function ChatBoard() {
         })
       );
 
+      const postTags = tagsInText(newPostText, taggedProducts);
       await addDoc(collection(db, "chat_posts"), {
         text: newPostText,
         images: imageUrls,
-        productIds: taggedProducts.map((p) => p.id),
-        taggedProducts: taggedProducts.map((p) => ({ id: p.id, name: p.name })),
+        productIds: postTags.map((p) => p.id),
+        taggedProducts: postTags.map((p) => ({ id: p.id, name: p.name })),
         createdAt: serverTimestamp(),
         userEmail: user.email,
         userId: user.uid,
@@ -380,7 +359,7 @@ export default function ChatBoard() {
   const handleNewComment = async (postId) => {
     const text = commentInputs[postId];
     const image = commentImages[postId];
-    const tagged = commentTaggedProducts[postId] || [];
+    const tagged = tagsInText(text, commentTaggedProducts[postId]);
     if (!text?.trim() && !image) return;
 
     let imageUrl = "";
@@ -410,7 +389,7 @@ export default function ChatBoard() {
   };
 
   function addCommentProductTag(postId, product) {
-    setCommentTaggedProducts((prev) => ({ ...prev, [postId]: [...(prev[postId] || []), product] }));
+    setCommentTaggedProducts((prev) => ({ ...prev, [postId]: addTag(prev[postId] || [], product) }));
     setCommentInputs((prev) => {
       const cur = prev[postId] || "";
       return { ...prev, [postId]: `${cur}${cur && !cur.endsWith(" ") ? " " : ""}[${product.name}]` };
@@ -538,9 +517,11 @@ export default function ChatBoard() {
             <div className="flex gap-3">
               <Avatar name={myName || user.email} />
               <div className="flex-1 min-w-0">
-                <textarea
+                <MentionInput
+                  as="textarea"
                   value={newPostText}
-                  onChange={(e) => setNewPostText(e.target.value)}
+                  onChange={setNewPostText}
+                  onTag={(p) => setTaggedProducts((prev) => addTag(prev, p))}
                   onFocus={() => setComposerOpen(true)}
                   placeholder="Share a find or ask a question…"
                   rows={composerOpen ? 3 : 1}
@@ -694,7 +675,7 @@ export default function ChatBoard() {
                   {/* Body */}
                   {post.text && (
                     <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line break-words">
-                      {renderPostText(post.text, tagsFor(post))}
+                      <ProductMentionText text={post.text} tags={tagsFor(post)} />
                     </p>
                   )}
 
@@ -778,7 +759,7 @@ export default function ChatBoard() {
                                 <div className="text-[13px] font-semibold">{nameFor(comment)}</div>
                                 {comment.text && (
                                   <p className="text-[14px] leading-snug whitespace-pre-line break-words">
-                                    {renderPostText(comment.text, tagsFor(comment))}
+                                    <ProductMentionText text={comment.text} tags={tagsFor(comment)} />
                                   </p>
                                 )}
                               </div>
@@ -855,12 +836,13 @@ export default function ChatBoard() {
                       >
                         <Avatar name={myName || user.email} size="w-8 h-8 text-xs" />
                         <div className="relative flex-1">
-                          <input
+                          <MentionInput
                             type="text"
                             placeholder="Write a comment…"
                             value={commentInputs[post.id] || ""}
-                            onChange={(e) =>
-                              setCommentInputs((prev) => ({ ...prev, [post.id]: e.target.value }))
+                            onChange={(v) => setCommentInputs((prev) => ({ ...prev, [post.id]: v }))}
+                            onTag={(p) =>
+                              setCommentTaggedProducts((prev) => ({ ...prev, [post.id]: addTag(prev[post.id] || [], p) }))
                             }
                             className="w-full h-10 rounded-full bg-cream-100 border border-transparent pl-4 pr-20 text-[15px] placeholder:text-ink-faint focus:outline-none focus:bg-white focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition"
                           />

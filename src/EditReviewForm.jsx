@@ -7,10 +7,12 @@ import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
 import { collection, updateDoc, doc, getDoc, addDoc, deleteDoc, getDocs, serverTimestamp } from "firebase/firestore";
 import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
+import { MentionInput, addTag, tagsInText } from "./ProductMentions";
 
 export default function EditReviewForm({ review, onCancel, onSave }) {
   const { user } = useAuth();
   const [text, setText] = useState(review.text || "");
+  const [tags, setTags] = useState(review.taggedProducts || []);
   const [rating, setRating] = useState(review.rating || 5);
   const [includeName, setIncludeName] = useState(!!review.nickname);
   const [imageInputs, setImageInputs] = useState([null]);
@@ -119,6 +121,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
       // Update the review document
       await updateDoc(doc(db, "reviews", review.id), {
         text: text.trim(),
+        taggedProducts: tagsInText(text, tags),
         rating,
         nickname: includeName ? nickname : null,
         userEmail: includeName ? user.email : null,
@@ -148,9 +151,11 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <textarea
+        <MentionInput
+          as="textarea"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={setText}
+          onTag={(p) => setTags((prev) => addTag(prev, p))}
           placeholder="Write your review (optional)..."
           className="field"
         />

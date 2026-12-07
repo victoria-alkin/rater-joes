@@ -38,6 +38,7 @@ import { Helmet } from "react-helmet-async";
 import { saveProduct, unsaveProduct, getSavedProductIds } from './utils/savedListUtils';
 import EditReviewForm from "./EditReviewForm";
 import StarRating from "./StarRating";
+import { ProductMentionText } from "./ProductMentions";
 import { seasonStyles } from "./ProductCard";
 import { ChevronLeft, Heart, Share2, Pencil, Trash2, BookOpen, Plus, Link2, Check, Clock, Image as ImageIcon } from "lucide-react";
 
@@ -633,7 +634,7 @@ export default function ProductPage() {
                           </div>
 
                           {r.text?.trim() && (
-                            <p className="mt-3 text-[15px] leading-relaxed text-ink/90 whitespace-pre-line">{r.text}</p>
+                            <p className="mt-3 text-[15px] leading-relaxed text-ink/90 whitespace-pre-line"><ProductMentionText text={r.text} tags={r.taggedProducts} /></p>
                           )}
 
                           {r.images?.length > 0 && (

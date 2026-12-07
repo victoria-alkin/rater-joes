@@ -45,6 +45,7 @@ import { saveRecipe, unsaveRecipe, getSavedRecipeIds } from "./utils/savedListUt
 import LazyImage from "./LazyImage";
 import EmptyIcon from "./EmptyIcon";
 import { parseRecipeText } from "./recipeText";
+import { MentionInput, ProductMentionText, addTag, tagsInText } from "./ProductMentions";
 
 function UniversalWhatsappShareButton({ url }) {
   const handleClick = (e) => {
@@ -86,6 +87,7 @@ export default function RecipeDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [taggedProducts, setTaggedProducts] = useState([]);
   const [commentText, setCommentText] = useState("");
+  const [commentTags, setCommentTags] = useState([]);
   const [posting, setPosting] = useState(false);
   const [comments, setComments] = useState([]);
   const [copied, setCopied] = useState(false);
@@ -171,12 +173,14 @@ export default function RecipeDetailPage() {
     try {
       await addDoc(collection(db, "recipes", id, "comments"), {
         text: commentText.trim(),
+        taggedProducts: tagsInText(commentText, commentTags),
         createdAt: serverTimestamp(),
         userId: user.uid,
         userEmail: user.email,
         nickname: userProfile?.nickname || null,
       });
       setCommentText("");
+      setCommentTags([]);
     } catch (err) {
       console.error("Failed to post comment:", err);
       notify("Sorry, your comment couldn't be posted. Please try again.");
@@ -570,7 +574,7 @@ export default function RecipeDetailPage() {
                     <div className="min-w-0 flex-1">
                       <div className="inline-block max-w-full rounded-2xl bg-white border border-cream-200 px-3 py-2">
                         <div className="text-[13px] font-semibold">{name}</div>
-                        <p className="text-[14px] leading-snug whitespace-pre-line break-words">{comment.text}</p>
+                        <p className="text-[14px] leading-snug whitespace-pre-line break-words"><ProductMentionText text={comment.text} tags={comment.taggedProducts} /></p>
                       </div>
                       <div className="flex items-center gap-3 mt-1 pl-3 text-xs text-ink-faint">
                         <span>{formatDate(comment.createdAt)}</span>
@@ -593,10 +597,11 @@ export default function RecipeDetailPage() {
               <form onSubmit={handleSubmitComment} className="mt-4 flex items-center gap-2">
                 <Avatar name={userProfile?.nickname || user.email} />
                 <div className="relative flex-1">
-                  <input
+                  <MentionInput
                     type="text"
                     value={commentText}
-                    onChange={(e) => setCommentText(e.target.value)}
+                    onChange={setCommentText}
+                    onTag={(p) => setCommentTags((prev) => addTag(prev, p))}
                     placeholder="Write a comment…"
                     className="w-full h-11 rounded-full bg-white border border-cream-200 pl-4 pr-12 text-[15px] placeholder:text-ink-faint focus:outline-none focus:border-brand-300 focus:ring-4 focus:ring-brand-100 transition"
                   />
