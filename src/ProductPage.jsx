@@ -94,7 +94,6 @@ export default function ProductPage() {
   const [editingReviewId, setEditingReviewId] = useState(null);
   const [shareOpen, setShareOpen] = useState(false);
 
-  const storage = getStorage();
 
   const fromCategory = location.state?.fromCategory;
 
@@ -134,7 +133,7 @@ export default function ProductPage() {
         if (url) {
           try {
             const path = decodeURIComponent(url.split("/o/")[1].split("?")[0]);
-            const imgRef = storageRef(storage, path);
+            const imgRef = storageRef(await getStorage(), path);
             await deleteObject(imgRef);
           } catch (err) {
             console.warn("Failed to delete image from storage:", err);
@@ -163,7 +162,7 @@ export default function ProductPage() {
           // Defensive: only try to extract path if url is a string and contains '/o/'
           if (typeof url === 'string' && url.includes('/o/')) {
             const path = decodeURIComponent(url.split("/o/")[1].split("?")[0]);
-            const imgRef = storageRef(storage, path);
+            const imgRef = storageRef(await getStorage(), path);
             await deleteObject(imgRef).catch(() => {});
           }
         } catch (err) {
@@ -182,7 +181,7 @@ export default function ProductPage() {
           const imgData = imgDoc.data();
           if (imgData.url) {
             const path = decodeURIComponent(imgData.url.split("/o/")[1].split("?")[0]);
-            await deleteObject(storageRef(storage, path)).catch(() => {});
+            await deleteObject(storageRef(await getStorage(), path)).catch(() => {});
           }
           await deleteDoc(imgDoc.ref);
         }

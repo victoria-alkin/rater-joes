@@ -32,9 +32,8 @@ export default function lazyWithReload(importer) {
   );
 }
 
-// Vite fires this when a dynamically imported file's dependencies fail to load
-if (typeof window !== "undefined") {
-  window.addEventListener("vite:preloadError", (event) => {
-    if (reloadForNewVersion()) event.preventDefault();
-  });
-}
+// Note: no global "vite:preloadError" reload. That event also fires for
+// on-demand code used by buttons (photo upload, HEIC conversion), and reloading
+// there would wipe a half-filled form. Pages are handled above; on-demand code
+// is warmed up early (see firebase.js) or shows a "please reload" message.
+

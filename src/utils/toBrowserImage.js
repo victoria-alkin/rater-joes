@@ -24,8 +24,17 @@ export function looksLikeHeic(file) {
 export default async function toBrowserImage(file) {
   if (!file) return null;
   if (!looksLikeHeic(file)) return file.type.startsWith("image/") ? shrinkImage(file) : null;
+  let heicTo;
   try {
-    const { heicTo } = await import("heic-to");
+    ({ heicTo } = await import("heic-to"));
+  } catch (err) {
+    // The converter's code file was renamed by a newer deploy (it's large, so
+    // it only loads when needed). Don't reload: that would lose the form.
+    console.error("HEIC converter failed to load:", err);
+    notify("The site was just updated. Please reload the page to add HEIC photos (your other photos work fine).", "error");
+    return null;
+  }
+  try {
     const blob = await heicTo({ blob: file, type: "image/jpeg", quality: 0.9 });
     const name = HEIC_RE.test(file.name) ? file.name.replace(HEIC_RE, ".jpg") : `${file.name || "photo"}.jpg`;
     return shrinkImage(new File([blob], name, { type: "image/jpeg", lastModified: file.lastModified }));
