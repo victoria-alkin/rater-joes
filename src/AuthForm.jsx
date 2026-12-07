@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "./AuthContext";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { setDoc, doc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import Navbar from "./Navbar";
@@ -40,9 +40,11 @@ const getErrorMessage = (errorCode) => {
 
 export default function AuthForm() {
   const { user, login, signup, logout, resetPassword, sendVerificationEmail } = useAuth();
-  const [email, setEmail] = useState("");
+  // /login?email=…&mode=reset (used by the links on /auth/action)
+  const [searchParams] = useSearchParams();
+  const [email, setEmail] = useState(searchParams.get("email") || "");
   const [password, setPassword] = useState("");
-  const [mode, setMode] = useState("login");
+  const [mode, setMode] = useState(searchParams.get("mode") === "reset" ? "reset" : "login");
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [isVerifying, setIsVerifying] = useState(false);

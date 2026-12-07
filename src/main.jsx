@@ -28,6 +28,7 @@ const ProductNotFound = lazy(() => import('./ProductNotFound.jsx'));
 const EditProductPage = lazy(() => import('./EditProductPage.jsx'));
 const MyListsPage = lazy(() => import('./MyListPage.jsx'));
 const TrendingPage = lazy(() => import('./TrendingPage.jsx'));
+const AuthActionPage = lazy(() => import('./AuthActionPage.jsx'));
 
 function Loader() {
   return (
@@ -65,6 +66,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/edit-product/:id" element={<EditProductPage />} />
               <Route path="/my-lists" element={<MyListsPage />} />
               <Route path="/trending" element={<TrendingPage />} />
+              <Route path="/auth/action" element={<AuthActionPage />} />
             </Routes>
           </Suspense>
           <FeedbackHost />
