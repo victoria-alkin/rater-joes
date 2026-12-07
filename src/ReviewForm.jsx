@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { notify } from "./feedback";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
 import { MentionInput, addTag, tagsInText } from "./ProductMentions";
 import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
+import usePasteImages from "./usePasteImages";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db, getStorage } from "./firebase";
 import { useParams } from "react-router-dom";
@@ -28,6 +29,10 @@ export default function ReviewForm({ onSubmit, openSignal = 0 }) {
   }, [openSignal]);
   const [submitting, setSubmitting] = useState(false);
   const [hoverRating, setHoverRating] = useState(0);
+
+  // Paste a screenshot or copied image (Ctrl/Cmd+V) while in this form
+  const pasteRef = useRef(null);
+  usePasteImages(pasteRef, (files) => setImageInputs((prev) => [...prev.filter(Boolean), ...files, null]));
 
   const handleImageChange = (index, file) => {
     const updated = [...imageInputs];
@@ -128,7 +133,7 @@ export default function ReviewForm({ onSubmit, openSignal = 0 }) {
       </button>
 
       {isOpen && (
-        <form onSubmit={handleSubmit} className="px-4 sm:px-5 pb-5 space-y-5 border-t border-cream-100 pt-4 animate-fade-in">
+        <form ref={pasteRef} onSubmit={handleSubmit} className="px-4 sm:px-5 pb-5 space-y-5 border-t border-cream-100 pt-4 animate-fade-in">
           {/* Star picker */}
           <div>
             <div className="text-sm font-medium mb-1.5">Your rating</div>
@@ -214,7 +219,7 @@ export default function ReviewForm({ onSubmit, openSignal = 0 }) {
                 )
               )}
             </div>
-            <p className="text-xs text-ink-faint mt-1.5">Photos appear after a quick moderator check.</p>
+            <p className="text-xs text-ink-faint mt-1.5">You can also paste photos. They appear after a quick moderator check.</p>
           </div>
 
           <label className="flex items-center gap-2.5 text-sm cursor-pointer select-none">

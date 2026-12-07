@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { notify } from "./feedback";
 import { ArrowLeft, ArrowRight, Crop, X } from "lucide-react";
 import { addDoc, collection, serverTimestamp, doc, updateDoc } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
 import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
+import usePasteImages from "./usePasteImages";
 import { db, getStorage } from "./firebase";
 import categories from "./categories";
 import { useAuth } from "./AuthContext";
@@ -34,6 +35,10 @@ function EditProductForm({ product, onCancel, onSave }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [isCroppingExisting, setIsCroppingExisting] = useState(false);
+
+  // Paste a screenshot or copied image (Ctrl/Cmd+V) while in this form
+  const pasteRef = useRef(null);
+  usePasteImages(pasteRef, (files) => setNewImageFiles((prev) => [...prev.filter(Boolean), ...files, null]));
 
   const handleImageRemove = (urlToRemove) => {
     setExistingImages((prev) => prev.filter((url) => url !== urlToRemove));
@@ -132,7 +137,7 @@ function EditProductForm({ product, onCancel, onSave }) {
           <p className="text-lg font-semibold">Uploading your edit...</p>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+        <form ref={pasteRef} onSubmit={handleSubmit} className="space-y-4 mt-4">
           {/* Form content stays here! */}
           <input
             type="text"

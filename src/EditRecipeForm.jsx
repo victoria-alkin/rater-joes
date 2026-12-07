@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { notify } from "./feedback";
 import { X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -12,6 +12,7 @@ import {
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
 import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
+import usePasteImages from "./usePasteImages";
 import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
 import Navbar from "./Navbar";
@@ -85,6 +86,13 @@ export default function EditRecipeForm() {
   
     fetchData();
   }, [id, user, userProfile, navigate]);  
+
+  // Paste a screenshot or copied image (Ctrl/Cmd+V) while in this form
+  const pasteRef = useRef(null);
+  usePasteImages(pasteRef, (files) => {
+    setImageInputs((prev) => [...prev.filter(Boolean), ...files, null]);
+    setImagePreviewUrls((prev) => [...prev.filter(Boolean), ...files.map((f) => URL.createObjectURL(f)), null]);
+  });
 
   const handleImageChange = (index, file) => {
     if (!file) return;
@@ -229,7 +237,7 @@ export default function EditRecipeForm() {
   
       <main className="flex-grow">
         <div className="max-w-2xl mx-auto mt-10 p-6 bg-white shadow rounded">
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form ref={pasteRef} onSubmit={handleSubmit} className="space-y-4">
             <h2 className="text-2xl font-bold mb-2">Edit Recipe</h2>
   
             <input

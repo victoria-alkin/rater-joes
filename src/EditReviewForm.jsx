@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { notify, confirmDialog } from "./feedback";
 import { X } from "lucide-react";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
 import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
+import usePasteImages from "./usePasteImages";
 import { collection, updateDoc, doc, getDoc, addDoc, deleteDoc, getDocs, serverTimestamp } from "firebase/firestore";
 import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
@@ -34,6 +35,10 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
     };
     loadExistingImages();
   }, [review.id]);
+
+  // Paste a screenshot or copied image (Ctrl/Cmd+V) while in this form
+  const pasteRef = useRef(null);
+  usePasteImages(pasteRef, (files) => setImageInputs((prev) => [...prev.filter(Boolean), ...files, null]));
 
   const handleImageChange = (index, file) => {
     const updated = [...imageInputs];
@@ -150,7 +155,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form ref={pasteRef} onSubmit={handleSubmit} className="space-y-4">
         <MentionInput
           as="textarea"
           value={text}

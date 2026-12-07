@@ -25,6 +25,7 @@ import {
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
 import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
+import usePasteImages from "./usePasteImages";
 import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
 import Navbar from "./Navbar";
@@ -358,6 +359,17 @@ export default function ChatBoard() {
     }
   };
 
+  // Paste a screenshot or copied image into the post box
+  const composerRef = useRef(null);
+  usePasteImages(
+    composerRef,
+    (files) => {
+      setComposerOpen(true);
+      setNewPostImages((prev) => [...prev.filter(Boolean), ...files, null]);
+    },
+    !!user
+  );
+
   const handlePostImageChange = (index, file) => {
     const updated = [...newPostImages];
     updated[index] = file;
@@ -530,7 +542,7 @@ export default function ChatBoard() {
 
         {/* Composer */}
         {user ? (
-          <form onSubmit={handleNewPost} className="card p-3 sm:p-4 mb-5">
+          <form ref={composerRef} onSubmit={handleNewPost} className="card p-3 sm:p-4 mb-5">
             <div className="flex gap-3">
               <Avatar name={myName || user.email} />
               <div className="flex-1 min-w-0">
@@ -601,7 +613,7 @@ export default function ChatBoard() {
                   >
                     <Tag className="w-4 h-4" /> Tag product
                   </button>
-                  <label className="btn-ghost btn-sm h-9 cursor-pointer">
+                  <label className="btn-ghost btn-sm h-9 cursor-pointer" title="Add a photo, or paste one (Ctrl+V)">
                     <ImagePlus className="w-4 h-4" /> Photo
                     <input
                       type="file"

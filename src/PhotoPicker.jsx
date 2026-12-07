@@ -10,6 +10,7 @@ import "yet-another-react-lightbox/styles.css";
 import Cropper from "react-cropper";
 import "./assets/cropper.css";
 import { toBrowserImages, IMAGE_ACCEPT } from "./utils/toBrowserImage";
+import usePasteImages from "./usePasteImages";
 
 export default function PhotoPicker({ files, onChange, max = 8, label = "Add photos" }) {
   const inputRef = useRef(null);
@@ -32,6 +33,10 @@ export default function PhotoPicker({ files, onChange, max = 8, label = "Add pho
       setConverting(false);
     }
   };
+
+  // Paste photos anywhere in the form (Ctrl/Cmd+V)
+  const rootRef = useRef(null);
+  usePasteImages(rootRef, (picked) => onChange([...files, ...picked].slice(0, max)));
 
   const remove = (i) => onChange(files.filter((_, idx) => idx !== i));
 
@@ -61,7 +66,7 @@ export default function PhotoPicker({ files, onChange, max = 8, label = "Add pho
     "w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center backdrop-blur-sm hover:bg-black/75 active:scale-95 transition";
 
   return (
-    <div>
+    <div ref={rootRef}>
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
         {files.map((file, i) => (
           <div key={urls[i]} className="relative aspect-square rounded-xl overflow-hidden bg-cream-100 border border-cream-200">
@@ -132,7 +137,7 @@ export default function PhotoPicker({ files, onChange, max = 8, label = "Add pho
 
       {files.length > 0 && (
         <p className="text-xs text-ink-faint mt-2">
-          The first photo is the cover. Tap a photo to preview it.
+          The first photo is the cover. Tap a photo to preview it. You can also paste photos.
         </p>
       )}
 
