@@ -41,8 +41,12 @@ export function AuthProvider({ children }) {
   const login = (email, password) => signInWithEmailAndPassword(auth, email, password);
   const signup = (email, password) => createUserWithEmailAndPassword(auth, email, password);
   const logout = () => signOut(auth);
-  const resetPassword = (email) => sendPasswordResetEmail(auth, email);
-  const sendVerificationEmail = () => sendEmailVerification(auth.currentUser);
+  // After the email action, Firebase's page shows a "Continue" button back to
+  // our sign-in page. (The domain must be in Firebase Auth's authorized domains.)
+  const continueTo = (path) => ({ url: `https://rater-joes.com${path}` });
+  const resetPassword = (email) =>
+    sendPasswordResetEmail(auth, email, continueTo(`/login?email=${encodeURIComponent(email)}`));
+  const sendVerificationEmail = () => sendEmailVerification(auth.currentUser, continueTo("/"));
 
   return (
     <AuthContext.Provider value={{ user, userProfile, authReady, login, signup, logout, resetPassword, sendVerificationEmail }}>
