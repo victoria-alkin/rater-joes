@@ -1,14 +1,15 @@
 // Product tagging by typing: as someone types a product name in a comment,
-// post or review, matching products pop up; picking one inserts "[Name]" into
-// the text and records the tag. Stored like Chat's existing tags:
-//   text: "Loved the [Mango 100% Juice Smoothie]!"
+// post or review, matching products pop up; picking one inserts the name into
+// the text and records the tag:
+//   text: "Loved the Mango 100% Juice Smoothie!"
 //   taggedProducts: [{ id, name }]
-// <ProductMentionText> turns those [Name]s back into links when displaying.
+// Tagged names show colored/bold while typing (an overlay on the field) and as
+// links when displayed. Older posts stored "[Name]"; both forms are understood.
 //
 //   const [tags, setTags] = useState([]);
-//   <MentionInput value={text} onChange={setText} onTag={(p) => setTags((t) => addTag(t, p))} className="input" />
+//   <MentionInput value={text} onChange={setText} tags={tags} onTag={(p) => setTags((t) => addTag(t, p))} className="input" />
 //   on save: taggedProducts: tagsInText(text, tags)
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Tag } from "lucide-react";
 import { loadProducts, norm } from "./productIndex";
@@ -51,19 +52,43 @@ function matchAt(words, qWords) {
 }
 
 /**
+ * Where tagged product names appear in the text: [{ start, end, tag }], sorted,
+ * non-overlapping. Matches "Name" and the older "[Name]" form; longest names first.
+ */
+export function tagRanges(text, tags) {
+  const ranges = [];
+  if (!text || !tags?.length) return ranges;
+  const overlaps = (s, e) => ranges.some((r) => s < r.end && e > r.start);
+  const sorted = [...tags].sort((a, b) => b.name.length - a.name.length);
+  for (const tag of sorted) {
+    for (const needle of [`[${tag.name}]`, tag.name]) {
+      let i = text.indexOf(needle);
+      while (i !== -1) {
+        const end = i + needle.length;
+        if (!overlaps(i, end)) ranges.push({ start: i, end, tag });
+        i = text.indexOf(needle, end);
+      }
+    }
+  }
+  return ranges.sort((a, b) => a.start - b.start);
+}
+
+/**
  * Look at the text just before the caret and find product suggestions.
  * Tries the longest phrase first (up to MAX_WORDS words), so "bagel seas" beats "seas".
  * Returns { start, matches } where start is where the typed phrase begins.
  */
-function findSuggestions(text, caret, products) {
+function findSuggestions(text, caret, products, ranges = []) {
   if (!products.length || caret == null) return null;
+  if (ranges.some((r) => caret > r.start && caret <= r.end)) return null; // inside a tag
   const before = text.slice(0, caret);
   if (!before || /\s$/.test(before)) return null; // only while typing a word
   // Don't look back past a newline, an existing tag, or sentence punctuation
   const cut = Math.max(before.lastIndexOf("\n"), before.lastIndexOf("]"), before.search(/[.!?,;:()"][^.!?,;:()"]*$/));
-  const segStart = cut + 1;
+  const lastTagEnd = Math.max(0, ...ranges.filter((r) => r.end <= caret).map((r) => r.end));
+  const segStart = Math.max(cut + 1, lastTagEnd);
   const seg = before.slice(segStart);
-  if (seg.includes("[")) return null; // inside a tag
+  if (seg.includes("[")) return null; // inside an old-style tag
 
   // Word start positions in the segment
   const starts = [];
@@ -92,13 +117,123 @@ export function addTag(tags, product) {
   return tags.some((t) => t.id === product.id) ? tags : [...tags, { id: product.id, name: product.name }];
 }
 
-/** Tags whose [Name] is still in the text (so deleting the text removes the tag). */
+/** Remove a tagged name (either form) from the text, e.g. when its chip is removed. */
+export function removeTagText(text, name) {
+  for (const needle of [`[${name}] `, ` [${name}]`, `[${name}]`, `${name} `, ` ${name}`, name]) {
+    const i = text.lastIndexOf(needle);
+    if (i !== -1) return text.slice(0, i) + text.slice(i + needle.length);
+  }
+  return text;
+}
+
+/** Tags whose name is still in the text (so deleting the text removes the tag). */
 export function tagsInText(text, tags) {
-  return (tags || []).filter((t) => (text || "").includes(`[${t.name}]`));
+  return (tags || []).filter((t) => (text || "").includes(t.name));
+}
+
+// Styles copied from the field onto the overlay so the text lines up exactly
+const MIRROR_PROPS = [
+  "fontFamily", "fontSize", "fontWeight", "fontStyle", "fontVariant", "letterSpacing", "wordSpacing",
+  "lineHeight", "textTransform", "textIndent", "textAlign", "tabSize",
+  "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
+  "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "boxSizing",
+];
+
+/**
+ * Draws the field's text on top of it with tagged names highlighted. The field's
+ * own text is made transparent (caret and selection still show), so what you see
+ * is this overlay. Only used while the text contains a tag.
+ */
+function HighlightOverlay({ fieldRef, text, ranges, multiline }) {
+  const ref = useRef(null);
+  const [style, setStyle] = useState(null);
+
+  useLayoutEffect(() => {
+    const field = fieldRef.current;
+    if (!field) return;
+    const measure = () => {
+      const cs = getComputedStyle(field);
+      const st = {};
+      for (const k of MIRROR_PROPS) st[k] = cs[k];
+      // Room taken by a vertical scrollbar in the field
+      const scrollbar = field.offsetWidth - field.clientWidth - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+      st.paddingRight = `${parseFloat(cs.paddingRight) + Math.max(0, scrollbar)}px`;
+      st.top = field.offsetTop;
+      st.left = field.offsetLeft;
+      st.width = field.offsetWidth;
+      st.height = field.offsetHeight;
+      // The field's own text is transparent while highlighting; read its real color
+      const prev = field.style.color;
+      field.style.color = "";
+      st.color = getComputedStyle(field).color;
+      field.style.color = prev;
+      st.borderStyle = "solid";
+      st.borderColor = "transparent";
+      setStyle(st);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(field);
+    return () => ro.disconnect();
+  }, [fieldRef, multiline]);
+
+  // Keep scrolling in step with the field
+  useEffect(() => {
+    const field = fieldRef.current;
+    const el = ref.current;
+    if (!field || !el) return;
+    const sync = () => {
+      el.scrollTop = field.scrollTop;
+      el.scrollLeft = field.scrollLeft;
+    };
+    sync();
+    field.addEventListener("scroll", sync);
+    document.addEventListener("selectionchange", sync);
+    return () => {
+      field.removeEventListener("scroll", sync);
+      document.removeEventListener("selectionchange", sync);
+    };
+  });
+
+  const parts = [];
+  let at = 0;
+  ranges.forEach((r, i) => {
+    if (r.start > at) parts.push(text.slice(at, r.start));
+    parts.push(
+      <span
+        key={i}
+        className="rounded bg-brand-50 text-brand-800 [-webkit-text-stroke:0.4px_currentColor] [box-decoration-break:clone]"
+      >
+        {text.slice(r.start, r.end)}
+      </span>
+    );
+    at = r.end;
+  });
+  parts.push(text.slice(at));
+  // A trailing newline needs a character after it to take up a line
+  if (multiline && text.endsWith("\n")) parts.push(" ");
+
+  return (
+    <div
+      ref={ref}
+      aria-hidden="true"
+      className="absolute pointer-events-none overflow-hidden"
+      style={{
+        ...style,
+        visibility: style ? "visible" : "hidden",
+        whiteSpace: multiline ? "pre-wrap" : "pre",
+        overflowWrap: "break-word",
+        wordBreak: "break-word",
+        background: "transparent",
+      }}
+    >
+      {parts}
+    </div>
+  );
 }
 
 /** Text input/textarea with product suggestions. Extra props go to the field. */
-export function MentionInput({ as = "input", value, onChange, onTag, inputRef, wrapperClassName = "", ...rest }) {
+export function MentionInput({ as = "input", value, onChange, onTag, tags = [], inputRef, wrapperClassName = "", ...rest }) {
   const products = useProducts();
   const ownRef = useRef(null);
   const ref = inputRef || ownRef;
@@ -108,7 +243,8 @@ export function MentionInput({ as = "input", value, onChange, onTag, inputRef, w
   const [navigated, setNavigated] = useState(false); // used arrow keys, so Enter picks
   const [dismissedAt, setDismissedAt] = useState(null);
 
-  const sugg = useMemo(() => findSuggestions(value || "", caret, products), [value, caret, products]);
+  const ranges = useMemo(() => tagRanges(value || "", tags), [value, tags]);
+  const sugg = useMemo(() => findSuggestions(value || "", caret, products, ranges), [value, caret, products, ranges]);
   const open = focused && sugg && sugg.start !== dismissedAt;
 
   useEffect(() => {
@@ -121,7 +257,7 @@ export function MentionInput({ as = "input", value, onChange, onTag, inputRef, w
   const pick = (product) => {
     const text = value || "";
     const end = caret ?? text.length;
-    const insert = `[${product.name}] `;
+    const insert = `${product.name} `;
     const next = text.slice(0, sugg.start) + insert + text.slice(end).replace(/^ /, "");
     onChange(next);
     onTag?.(product);
@@ -165,10 +301,12 @@ export function MentionInput({ as = "input", value, onChange, onTag, inputRef, w
   };
 
   const Field = as;
+  const highlighting = ranges.length > 0;
   return (
     <div className={`relative ${wrapperClassName}`}>
       <Field
         {...rest}
+        style={highlighting ? { ...rest.style, color: "transparent", caretColor: "#1f1a17" /* ink */ } : rest.style}
         ref={ref}
         value={value}
         onChange={(e) => {
@@ -198,6 +336,7 @@ export function MentionInput({ as = "input", value, onChange, onTag, inputRef, w
         aria-autocomplete="list"
         aria-expanded={!!open}
       />
+      {highlighting && <HighlightOverlay fieldRef={ref} text={value || ""} ranges={ranges} multiline={as === "textarea"} />}
       {open && (
         <div
           className="absolute left-0 right-0 top-full mt-1 z-30 card p-1 shadow-lg animate-fade-in"
@@ -231,18 +370,22 @@ export function MentionInput({ as = "input", value, onChange, onTag, inputRef, w
   );
 }
 
-/** Show text with [Product Name] tags turned into links. */
+/** Show text with tagged product names (or older "[Name]" tags) turned into links. */
 export function ProductMentionText({ text, tags }) {
-  return (text || "").split(/(\[[^\]]+\])/g).map((part, i) => {
-    const m = part.match(/^\[(.+)\]$/);
-    const product = m && (tags || []).find((p) => p.name === m[1]);
-    if (product) {
-      return (
-        <Link key={i} to={`/products/${product.id}`} className="font-semibold text-brand-800 hover:underline">
-          {product.name}
-        </Link>
-      );
-    }
-    return part;
+  const t = text || "";
+  const ranges = tagRanges(t, tags);
+  if (!ranges.length) return t;
+  const out = [];
+  let at = 0;
+  ranges.forEach((r, i) => {
+    if (r.start > at) out.push(t.slice(at, r.start));
+    out.push(
+      <Link key={i} to={`/products/${r.tag.id}`} className="font-semibold text-brand-800 hover:underline">
+        {r.tag.name}
+      </Link>
+    );
+    at = r.end;
   });
+  out.push(t.slice(at));
+  return out;
 }

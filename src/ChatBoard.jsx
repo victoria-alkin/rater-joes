@@ -35,7 +35,7 @@ import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
 import EmptyIcon from "./EmptyIcon";
-import { MentionInput, ProductMentionText, addTag, tagsInText } from "./ProductMentions";
+import { MentionInput, ProductMentionText, addTag, tagsInText, removeTagText } from "./ProductMentions";
 
 // How many of the newest comments to show before "View all"
 const COMMENT_PREVIEW = 2;
@@ -302,7 +302,7 @@ export default function ChatBoard() {
   const addProductTag = (product) => {
     if (!taggedProducts.find((p) => p.id === product.id)) {
       setTaggedProducts([...taggedProducts, product]);
-      setNewPostText((prev) => `${prev}${prev && !prev.endsWith(" ") ? " " : ""}[${product.name}]`);
+      setNewPostText((prev) => `${prev}${prev && !prev.endsWith(" ") ? " " : ""}${product.name} `);
     }
     setProductSearch("");
     setShowPostTagger(false);
@@ -312,7 +312,7 @@ export default function ChatBoard() {
     const product = taggedProducts.find((p) => p.id === productId);
     if (product) {
       setTaggedProducts(taggedProducts.filter((p) => p.id !== productId));
-      setNewPostText((prev) => prev.replace(` [${product.name}]`, "").replace(`[${product.name}]`, ""));
+      setNewPostText((prev) => removeTagText(prev, product.name));
     }
   };
 
@@ -409,7 +409,7 @@ export default function ChatBoard() {
     setCommentTaggedProducts((prev) => ({ ...prev, [postId]: addTag(prev[postId] || [], product) }));
     setCommentInputs((prev) => {
       const cur = prev[postId] || "";
-      return { ...prev, [postId]: `${cur}${cur && !cur.endsWith(" ") ? " " : ""}[${product.name}]` };
+      return { ...prev, [postId]: `${cur}${cur && !cur.endsWith(" ") ? " " : ""}${product.name} ` };
     });
     setCommentProductSearch((prev) => ({ ...prev, [postId]: "" }));
     setCommentTaggerOpen((prev) => ({ ...prev, [postId]: false }));
@@ -424,7 +424,7 @@ export default function ChatBoard() {
     if (product) {
       setCommentInputs((prev) => ({
         ...prev,
-        [postId]: (prev[postId] || "").replace(` [${product.name}]`, "").replace(`[${product.name}]`, ""),
+        [postId]: removeTagText(prev[postId] || "", product.name),
       }));
     }
   }
@@ -538,6 +538,7 @@ export default function ChatBoard() {
                   as="textarea"
                   value={newPostText}
                   onChange={setNewPostText}
+                  tags={taggedProducts}
                   onTag={(p) => setTaggedProducts((prev) => addTag(prev, p))}
                   onFocus={() => setComposerOpen(true)}
                   placeholder="Share a find or ask a question…"
@@ -866,6 +867,7 @@ export default function ChatBoard() {
                             placeholder="Write a comment…"
                             value={commentInputs[post.id] || ""}
                             onChange={(v) => setCommentInputs((prev) => ({ ...prev, [post.id]: v }))}
+                            tags={commentTaggedProducts[post.id] || []}
                             onTag={(p) =>
                               setCommentTaggedProducts((prev) => ({ ...prev, [post.id]: addTag(prev[post.id] || [], p) }))
                             }

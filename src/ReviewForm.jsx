@@ -166,6 +166,7 @@ export default function ReviewForm({ onSubmit, openSignal = 0 }) {
               id="review-text"
               value={text}
               onChange={setText}
+              tags={tags}
               onTag={(p) => setTags((prev) => addTag(prev, p))}
               placeholder="What did you think? Would you buy it again?"
               rows={4}

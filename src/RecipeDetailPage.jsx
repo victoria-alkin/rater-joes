@@ -601,6 +601,7 @@ export default function RecipeDetailPage() {
                     type="text"
                     value={commentText}
                     onChange={setCommentText}
+                    tags={commentTags}
                     onTag={(p) => setCommentTags((prev) => addTag(prev, p))}
                     placeholder="Write a comment…"
                     className="w-full h-11 rounded-full bg-white border border-cream-200 pl-4 pr-12 text-[15px] placeholder:text-ink-faint focus:outline-none focus:border-brand-300 focus:ring-4 focus:ring-brand-100 transition"

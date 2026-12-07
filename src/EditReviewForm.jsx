@@ -155,6 +155,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
           as="textarea"
           value={text}
           onChange={setText}
+          tags={tags}
           onTag={(p) => setTags((prev) => addTag(prev, p))}
           placeholder="Write your review (optional)..."
           className="field"
