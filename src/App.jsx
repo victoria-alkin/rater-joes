@@ -56,6 +56,12 @@ const quickLinks = [
     sub: "Top this week",
     tone: "bg-amber-50 border-amber-300 text-amber-800",
   },
+  {
+    to: "/chat",
+    label: "Chat",
+    sub: "Ask & share",
+    tone: "bg-sky-50 border-sky-300 text-sky-800",
+  },
 ];
 
 export default function App() {
@@ -271,12 +277,12 @@ export default function App() {
         ) : (
           <>
             {/* ───── Quick links ───── */}
-            <div className="container-page mt-5 grid grid-cols-3 gap-2 sm:gap-3 max-w-2xl sm:mx-0 lg:mx-auto lg:max-w-6xl">
+            <div className="container-page mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 max-w-2xl sm:mx-0 lg:mx-auto lg:max-w-6xl">
               {quickLinks.map(({ to, label, sub, tone }) => (
                 <Link
                   key={to}
                   to={to}
-                  className={`group rounded-2xl border ${tone} px-3 py-3 sm:px-5 sm:py-4 flex flex-col justify-between min-h-[76px] active:scale-[0.97] transition sm:hover:shadow-lift`}
+                  className={`group rounded-2xl border ${tone} px-3 py-2.5 sm:px-5 sm:py-4 flex flex-col justify-between min-h-[64px] sm:min-h-[76px] active:scale-[0.97] transition sm:hover:shadow-lift`}
                 >
                   <span className="flex items-start justify-between gap-1">
                     <span className="font-display text-[17px] sm:text-xl font-semibold leading-tight">{label}</span>
