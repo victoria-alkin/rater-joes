@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { notify, confirmDialog } from "./feedback";
+import { notify } from "./feedback";
 import {
   collectionGroup,
   updateDoc,
-  deleteDoc,
   getDocs,
   doc,
   getDoc,
@@ -11,11 +10,11 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import { Trash2 } from "lucide-react";
+import { softReject, purgeExpiredOnce } from "./adminTrash";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
-import { getStorage } from "./firebase";
-import { ref as storageRef, deleteObject } from "firebase/storage";
 
 export default function PendingReviewImages() {
   const { user } = useAuth();
@@ -43,6 +42,10 @@ export default function PendingReviewImages() {
   }, [user]);
 
   useEffect(() => {
+    if (isAdmin) purgeExpiredOnce();
+  }, [isAdmin]);
+
+  useEffect(() => {
     if (!user || !isAdmin) return;
 
     const fetchPendingImages = async () => {
@@ -54,7 +57,7 @@ export default function PendingReviewImages() {
 
       for (const docSnap of snapshot.docs) {
         const data = docSnap.data();
-        if (!data.approved) {
+        if (!data.approved && !data.rejected) {
           const path = docSnap.ref.path; // reviews/{reviewId}/images/{imageId}
           const [_, reviewId] = path.split("/");
 
@@ -83,28 +86,15 @@ export default function PendingReviewImages() {
     setPendingImages((prev) => prev.filter((img) => img.ref.id !== ref.id));
   };
 
+  // Not deleted: moved to Recently deleted (/admin/deleted) for 30 days
   const deleteImage = async (ref) => {
-    if ((await confirmDialog("Are you sure you want to delete this image?"))) {
-      try {
-        // Step 1: Delete from storage
-        const docSnap = await getDoc(ref);
-        const { url } = docSnap.data() || {};
-        if (url) {
-          const path = decodeURIComponent(url.split("/o/")[1].split("?")[0]);
-          const storage = await getStorage();
-          const fileRef = storageRef(storage, path);
-          await deleteObject(fileRef);
-        }
-  
-        // Step 2: Delete Firestore doc
-        await deleteDoc(ref);
-  
-        // Step 3: Update UI
-        setPendingImages((prev) => prev.filter((img) => img.ref.id !== ref.id));
-      } catch (err) {
-        console.error("❌ Failed to delete image:", err);
-        notify("Failed to delete image.");
-      }
+    try {
+      await softReject(ref);
+      setPendingImages((prev) => prev.filter((img) => img.ref.id !== ref.id));
+      notify("Moved to Recently deleted. You can restore it for 30 days.");
+    } catch (err) {
+      console.error("Failed to delete image:", err);
+      notify("Failed to delete image.");
     }
   };
 
@@ -117,7 +107,10 @@ export default function PendingReviewImages() {
       <Navbar />
 
       <main className="flex-grow max-w-4xl mx-auto px-4 py-10">
-        <h1 className="text-3xl font-bold mb-6">Review Images Pending Approval</h1>
+        <h1 className="text-3xl font-bold mb-2">Review Images Pending Approval</h1>
+        <Link to="/admin/deleted" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-800 hover:underline mb-6">
+          <Trash2 className="w-4 h-4" /> Recently deleted
+        </Link>
 
         {pendingImages.length === 0 ? (
           <p className="text-gray-500">No images awaiting moderation.</p>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { notify, confirmDialog } from "./feedback";
+import { notify } from "./feedback";
 import {
   collection,
   query,
@@ -7,17 +7,16 @@ import {
   onSnapshot,
   doc,
   updateDoc,
-  deleteDoc,
   getDocs,
   getDoc
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import { Trash2 } from "lucide-react";
+import { softReject, purgeExpiredOnce } from "./adminTrash";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
-import { getStorage } from "./firebase";
-import { ref as storageRef, deleteObject } from "firebase/storage";
 
 export default function PendingProducts() {
   const { user } = useAuth();
@@ -44,10 +43,14 @@ export default function PendingProducts() {
   }, [user]);
 
   useEffect(() => {
+    if (isAdmin) purgeExpiredOnce();
+  }, [isAdmin]);
+
+  useEffect(() => {
     if (!user || !isAdmin) return;
     const q = query(collection(db, "products"), where("approved", "==", false));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const list = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data(), type: "new" }));
+      const list = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data(), type: "new" })).filter((x) => !x.rejected);
       setNewProducts(list);
     });
     return () => unsubscribe();
@@ -57,7 +60,7 @@ export default function PendingProducts() {
     if (!user || !isAdmin) return;
     const q = query(collection(db, "product_edits"), where("approved", "==", false));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const list = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data(), type: "edit" }));
+      const list = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data(), type: "edit" })).filter((x) => !x.rejected);
       setEditProposals(list);
     });
     return () => unsubscribe();
@@ -105,71 +108,28 @@ export default function PendingProducts() {
     }
   };  
 
+  // Not deleted: moved to Recently deleted (/admin/deleted) for 30 days
   const rejectEdit = async (id) => {
-    if ((await confirmDialog("Delete this proposed edit?"))) {
-      try {
-        const editRef = doc(db, "product_edits", id);
-        const editSnap = await getDoc(editRef);
-  
-        if (editSnap.exists()) {
-          const edit = editSnap.data();
-          const allImages = [...(edit.images || []), ...(edit.image ? [edit.image] : [])];
-  
-          for (const url of allImages) {
-            try {
-              const path = decodeURIComponent(url.split("/o/")[1].split("?")[0]);
-              const storage = await getStorage();
-              const fileRef = storageRef(storage, path);
-              await deleteObject(fileRef);
-            } catch (err) {
-              console.warn("Failed to delete edit image from storage:", err);
-            }
-          }
-        }
-  
-        await deleteDoc(editRef);
-      } catch (err) {
-        console.error("❌ Failed to delete proposed edit:", err);
-        notify("Failed to delete edit.");
-      }
+    try {
+      await softReject(doc(db, "product_edits", id));
+      notify("Moved to Recently deleted. You can restore it for 30 days.");
+    } catch (err) {
+      console.error("Failed to discard edit:", err);
+      notify("Failed to discard edit.");
     }
-  };  
+  };
 
   const approveProduct = async (id) => {
     await updateDoc(doc(db, "products", id), { approved: true });
   };
 
   const rejectProduct = async (id) => {
-    if ((await confirmDialog("Are you sure you want to delete this product?"))) {
-      try {
-        // Step 1: Get the product doc
-        const productRef = doc(db, "products", id);
-        const productSnap = await getDoc(productRef);
-  
-        if (productSnap.exists()) {
-          const product = productSnap.data();
-  
-          // Step 2: Delete all image URLs (single or multiple)
-          const allImages = [...(product.images || []), ...(product.image ? [product.image] : [])];
-  
-          for (const url of allImages) {
-            try {
-              const path = decodeURIComponent(url.split("/o/")[1].split("?")[0]);
-              const storage = await getStorage();
-              const fileRef = storageRef(storage, path);
-              await deleteObject(fileRef);
-            } catch (err) {
-              console.warn("Failed to delete image from storage:", err);
-            }
-          }
-        }
-  
-        // Step 3: Delete the product document
-        await deleteDoc(productRef);
-      } catch (err) {
-        console.error("❌ Failed to delete product and images:", err);
-        notify("Failed to delete product.");
-      }
+    try {
+      await softReject(doc(db, "products", id));
+      notify("Moved to Recently deleted. You can restore it for 30 days.");
+    } catch (err) {
+      console.error("Failed to delete product:", err);
+      notify("Failed to delete product.");
     }
   };
 
@@ -182,7 +142,10 @@ export default function PendingProducts() {
       <Navbar />
 
       <main className="flex-grow max-w-4xl mx-auto px-4 py-10">
-        <h1 className="text-3xl font-bold mb-6">Pending Product Submissions</h1>
+        <h1 className="text-3xl font-bold mb-2">Pending Product Submissions</h1>
+        <Link to="/admin/deleted" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-800 hover:underline mb-6">
+          <Trash2 className="w-4 h-4" /> Recently deleted
+        </Link>
 
         {newProducts.length > 0 && (
           <section className="mb-10">

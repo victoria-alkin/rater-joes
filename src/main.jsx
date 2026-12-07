@@ -29,6 +29,7 @@ const EditProductPage = lazy(() => import('./EditProductPage.jsx'));
 const MyListsPage = lazy(() => import('./MyListPage.jsx'));
 const TrendingPage = lazy(() => import('./TrendingPage.jsx'));
 const AuthActionPage = lazy(() => import('./AuthActionPage.jsx'));
+const RecentlyDeleted = lazy(() => import('./RecentlyDeleted.jsx'));
 
 function Loader() {
   return (
@@ -67,6 +68,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/my-lists" element={<MyListsPage />} />
               <Route path="/trending" element={<TrendingPage />} />
               <Route path="/auth/action" element={<AuthActionPage />} />
+              <Route path="/admin/deleted" element={<RecentlyDeleted />} />
             </Routes>
           </Suspense>
           <FeedbackHost />

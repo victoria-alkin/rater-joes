@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if the user is an admin by UID
+    // Helper: check if user is admin by UID
     function isAdmin() {
       return request.auth != null &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
@@ -25,37 +25,56 @@ service cloud.firestore {
     match /reviews/{reviewId} {
       allow read: if true;
       allow create: if request.auth != null;
-      allow update, delete: if request.auth != null && (request.auth.uid == resource.data.userId || isAdmin());
+      allow update, delete: if request.auth != null &&
+        (request.auth.uid == resource.data.userId || isAdmin());
 
-      // Images subcollection (pending review images)
       match /images/{imageId} {
         allow read: if true;
         allow create: if request.auth != null;
-        // Only admins can update/delete (approve/reject) review images
         allow update, delete: if isAdmin();
       }
     }
 
-    // Recipes
-    match /recipes/{recipeId} {
-      // Public can read only approved recipes
-      allow read: if resource.data.approved == true;
-      allow create: if request.auth != null;
-      // Only admins can update/delete unapproved recipes, users can update/delete their own approved recipes
-      allow update, delete: if isAdmin() || (request.auth != null && request.auth.uid == resource.data.userId && resource.data.approved == true);
+    // Collection-group reads of review photos (collectionGroup(db, "images")),
+    // used by Pending Review Images and Recently Deleted. Same data as above,
+    // which is already publicly readable; read-only.
+    match /{path=**}/images/{imageId} {
+      allow read: if true;
     }
 
-    // Chat posts
-    match /chat_posts/{postId} {
-      allow read: if true;
+    // Recipes
+    match /recipes/{recipeId} {
+      allow read: if resource.data.approved == true || isAdmin();
       allow create: if request.auth != null;
-      allow update, delete: if request.auth != null && (request.auth.uid == resource.data.userId || isAdmin());
+      allow update, delete: if isAdmin() || (
+        request.auth != null &&
+        request.auth.uid == resource.data.userId &&
+        resource.data.approved == true
+      );
 
       match /comments/{commentId} {
         allow read: if true;
         allow create: if request.auth != null;
-        allow update, delete: if request.auth != null && (request.auth.uid == resource.data.userId || isAdmin());
+        allow update, delete: if request.auth != null &&
+          (isAdmin() || (resource != null && request.auth.uid == resource.data.userId));
+      }
+    }
 
+    // Chat posts and interactions
+    match /chat_posts/{postId} {
+      allow get, list: if true;
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null &&
+        (request.auth.uid == resource.data.userId || isAdmin());
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if request.auth != null;
+        allow update, delete: if request.auth != null &&
+          (request.auth.uid == resource.data.userId || isAdmin());
+
+        // ✅ NEW: allow users to like/unlike comments
         match /likes/{likeId} {
           allow read, write: if request.auth != null;
         }
@@ -66,12 +85,22 @@ service cloud.firestore {
       }
     }
 
-    // Users
+    // Users and nested collections
     match /users/{userId} {
+      allow get: if true;
+      allow list: if false;
       allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /savedProducts/{productId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      match /savedRecipes/{recipeId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
     }
 
-    // Catch-all: block all reads and writes not explicitly allowed above
+    // Catch-all fallback
     match /{document=**} {
       allow read: if false;
       allow write: if false;

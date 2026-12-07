@@ -218,7 +218,7 @@ export default function ProductPage() {
           const allImages = imageDocs.docs.map((d) => d.data());
           const approvedImages = allImages.filter((img) => img.approved);
           review.images = approvedImages;
-          review._hasPendingImages = allImages.length > 0 && approvedImages.length === 0;
+          review._hasPendingImages = allImages.some((img) => !img.approved && !img.rejected);
           return review;
         })
       );
