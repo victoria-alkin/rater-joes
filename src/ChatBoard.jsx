@@ -513,11 +513,11 @@ export default function ChatBoard() {
       <Navbar />
       {/* Full-width banner, like the Recipes page. The artwork has a beige
           frame around it, so it's zoomed slightly to crop that off. */}
-      <section className="relative h-36 sm:h-52 overflow-hidden bg-cream-100">
+      <section className="relative h-28 sm:h-36 overflow-hidden bg-cream-100">
         <img
           src={chatboardImg}
           alt=""
-          className="absolute inset-0 w-full h-full object-cover object-[center_25%] scale-[1.12] sm:scale-[1.1]"
+          className="absolute inset-0 w-full h-full object-cover object-[center_29%] scale-[1.12] sm:scale-[1.1]"
           fetchpriority="high"
         />
         {/* The banner artwork already says "Chat Board" */}
