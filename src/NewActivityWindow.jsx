@@ -7,7 +7,8 @@ import { MessageCircle, ChefHat } from "lucide-react";
 export default function NewActivityWindow() {
   const [posts, setPosts] = useState([]);
   const [recipes, setRecipes] = useState([]);
-  const [minimized, setMinimized] = useState(() => window.innerWidth < 1024);
+  // Starts minimized everywhere; visitors open it when they want it
+  const [minimized, setMinimized] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
