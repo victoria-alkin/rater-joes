@@ -37,11 +37,13 @@ export default function ProductCard({
   const style = seasonStyles[season] || {};
   const isNew = newUntil && new Date() < new Date(newUntil);
 
+  const linkState = fromCategory ? { state: { fromCategory } } : {};
+
+  // The title link is stretched over the whole card (after:inset-0), so the
+  // card clicks anywhere while "Be the first to review" can be its own link.
   return (
-    <Link
-      to={`/products/${productId}`}
-      className={`group flex flex-col card overflow-hidden transition duration-200 active:scale-[0.98] sm:hover:-translate-y-0.5 sm:hover:shadow-lift ${className}`}
-      {...(fromCategory ? { state: { fromCategory } } : {})}
+    <div
+      className={`group relative flex flex-col card overflow-hidden transition duration-200 active:scale-[0.98] sm:hover:-translate-y-0.5 sm:hover:shadow-lift ${className}`}
     >
       <div className="relative aspect-square w-full overflow-hidden bg-cream-100">
         {cardImage ? (
@@ -75,9 +77,17 @@ export default function ProductCard({
       </div>
 
       <div className="flex flex-col flex-1 p-3">
-        <h3 className="text-[15px] font-semibold leading-snug line-clamp-2">{name}</h3>
+        <h3 className="text-[15px] font-semibold leading-snug line-clamp-2">
+          <Link
+            to={`/products/${productId}`}
+            {...linkState}
+            className="after:absolute after:inset-0 after:z-[5] after:content-[''] focus:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand-500 focus-visible:after:rounded-[inherit]"
+          >
+            {name}
+          </Link>
+        </h3>
 
-        <div className="mt-1 flex items-center gap-1 text-[13px]">
+        <div className="mt-1 flex flex-wrap items-center gap-x-1 text-[13px]">
           {averageRating ? (
             <>
               <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
@@ -85,7 +95,16 @@ export default function ProductCard({
               <span className="text-ink-faint">({reviewCount})</span>
             </>
           ) : (
-            <span className="text-ink-faint">No ratings yet</span>
+            <>
+              <span className="text-ink-faint">No ratings yet ·</span>
+              <Link
+                to={`/products/${productId}?review=1`}
+                {...linkState}
+                className="relative z-10 font-semibold text-brand-800 hover:underline"
+              >
+                Be the first to review
+              </Link>
+            </>
           )}
         </div>
 
@@ -93,6 +112,6 @@ export default function ProductCard({
           <p className="mt-1.5 text-[13px] leading-snug text-ink-muted line-clamp-2">{description}</p>
         )}
       </div>
-    </Link>
+    </div>
   );
 }

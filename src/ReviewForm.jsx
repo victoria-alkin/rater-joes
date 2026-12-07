@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { notify } from "./feedback";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import shrinkImage from "./utils/shrinkImage";
@@ -10,7 +10,8 @@ import { useParams } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { Star, ImagePlus, X, PenLine, ChevronDown } from "lucide-react";
 
-export default function ReviewForm({ onSubmit }) {
+// openSignal: bump this number to open the form from outside (e.g. "Be the first to review")
+export default function ReviewForm({ onSubmit, openSignal = 0 }) {
   const [text, setText] = useState("");
   const [tags, setTags] = useState([]);
   const [rating, setRating] = useState(5);
@@ -21,7 +22,10 @@ export default function ReviewForm({ onSubmit }) {
   const { id: productId } = useParams();
   const { user, userProfile } = useAuth();
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(openSignal > 0);
+  useEffect(() => {
+    if (openSignal > 0) setIsOpen(true);
+  }, [openSignal]);
   const [submitting, setSubmitting] = useState(false);
   const [hoverRating, setHoverRating] = useState(0);
 

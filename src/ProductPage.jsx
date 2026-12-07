@@ -1,4 +1,4 @@
-import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
+import { useParams, Link, useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { notify, confirmDialog } from "./feedback";
 import { useState, useEffect } from "react";
 import { db, getStorage } from "./firebase";
@@ -72,6 +72,8 @@ export default function ProductPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [reviewOpenSignal, setReviewOpenSignal] = useState(0);
   const { user, userProfile } = useAuth();
   const isAdmin = userProfile?.isAdmin ?? false;
 
@@ -262,6 +264,24 @@ export default function ProductPage() {
     }
   };
 
+  // "Be the first to review": open the form and bring it into view
+  const openReviewForm = () => {
+    setReviewOpenSignal((n) => n + 1);
+    setTimeout(() => {
+      document.getElementById("reviews")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+  };
+
+  // Arriving from a "Be the first to review" link (/products/:id?review=1)
+  const wantsReview = searchParams.has("review");
+  useEffect(() => {
+    if (!wantsReview || !reviewsLoaded) return;
+    openReviewForm();
+    // Keep ?review while logged out, so logging in brings them back to the open form
+    if (user) setSearchParams((p) => { p.delete("review"); return p; }, { replace: true, state: location.state });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsReview, reviewsLoaded, user]);
+
   if (!product) {
     return (
       <div className="page">
@@ -448,19 +468,29 @@ export default function ProductPage() {
                 {product.name}
               </h1>
 
-              <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-sm">
-                {average ? (
-                  <>
-                    <StarRating value={Number(average)} size="w-[18px] h-[18px]" />
-                    <span className="font-semibold">{average}</span>
-                    <span className="text-ink-muted underline-offset-2 hover:underline">
-                      {reviews.length} review{reviews.length === 1 ? "" : "s"}
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-ink-muted">No ratings yet. Be the first!</span>
-                )}
-              </a>
+              {average ? (
+                <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-sm">
+                  <StarRating value={Number(average)} size="w-[18px] h-[18px]" />
+                  <span className="font-semibold">{average}</span>
+                  <span className="text-ink-muted underline-offset-2 hover:underline">
+                    {reviews.length} review{reviews.length === 1 ? "" : "s"}
+                  </span>
+                </a>
+              ) : (
+                <div className="mt-2 text-sm">
+                  <span className="text-ink-muted">No ratings yet · </span>
+                  <a
+                    href="#reviews"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      openReviewForm();
+                    }}
+                    className="font-semibold text-brand-800 hover:underline"
+                  >
+                    Be the first to review
+                  </a>
+                </div>
+              )}
 
               {/* Action buttons */}
               <div className="flex gap-2 mt-4">
@@ -595,7 +625,7 @@ export default function ProductPage() {
                   )}
                 </div>
               ) : (
-                <ReviewForm onSubmit={handleReviewSubmit} productId={id} />
+                <ReviewForm onSubmit={handleReviewSubmit} productId={id} openSignal={reviewOpenSignal} />
               )
             ) : (
               <div className="card mt-4 p-4 flex items-center justify-between gap-3">
