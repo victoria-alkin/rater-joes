@@ -77,7 +77,7 @@ function likedByText(names) {
 }
 
 /** Search-as-you-type product picker used by the post and comment composers. */
-function ProductTagPicker({ products, excludeIds, value, onChange, onPick, autoFocus }) {
+function ProductTagPicker({ products, excludeIds, value, onChange, onPick, onClose, autoFocus }) {
   const q = value.trim().toLowerCase();
   const matches = q
     ? products
@@ -90,10 +90,27 @@ function ProductTagPicker({ products, excludeIds, value, onChange, onPick, autoF
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            onClose?.();
+          }
+        }}
         placeholder="Search products to tag…"
-        className="input h-10 text-sm"
+        className="input h-10 text-sm pr-10 [&::-webkit-search-cancel-button]:hidden"
         autoFocus={autoFocus}
       />
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-1 top-1 w-8 h-8 rounded-full flex items-center justify-center text-ink-muted hover:bg-cream-100 hover:text-ink"
+          aria-label="Close product search"
+          title="Close"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      )}
       {q && (
         <div className="absolute z-20 mt-1 w-full card p-1 max-h-60 overflow-y-auto">
           {matches.length === 0 ? (
@@ -542,6 +559,10 @@ export default function ChatBoard() {
                     value={productSearch}
                     onChange={setProductSearch}
                     onPick={addProductTag}
+                    onClose={() => {
+                      setShowPostTagger(false);
+                      setProductSearch("");
+                    }}
                     autoFocus
                   />
                 )}
@@ -824,6 +845,10 @@ export default function ChatBoard() {
                           value={commentProductSearch[post.id] || ""}
                           onChange={(v) => setCommentProductSearch((prev) => ({ ...prev, [post.id]: v }))}
                           onPick={(product) => addCommentProductTag(post.id, product)}
+                          onClose={() => {
+                            setCommentTaggerOpen((prev) => ({ ...prev, [post.id]: false }));
+                            setCommentProductSearch((prev) => ({ ...prev, [post.id]: "" }));
+                          }}
                           autoFocus
                         />
                       )}
