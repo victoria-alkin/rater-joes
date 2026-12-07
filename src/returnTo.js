@@ -1,7 +1,8 @@
 // Remember the last page a visitor was on, so logging in / signing up can
 // take them back there instead of to the homepage.
 const KEY = "rj:returnTo";
-const SKIP = ["/login"];
+// Never return to these after logging in (/auth/action links are single-use)
+const SKIP = ["/login", "/auth/action"];
 
 export function rememberPath(pathname, search = "") {
   if (SKIP.includes(pathname)) return;
