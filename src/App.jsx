@@ -7,7 +7,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import EmptyIcon from "./EmptyIcon";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Search, X, ChevronRight, LayoutGrid, ArrowRight } from "lucide-react";
 import "./index.css";
 
@@ -62,7 +62,9 @@ export default function App() {
   const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlQuery = searchParams.get("q") || "";
+  const [searchQuery, setSearchQuery] = useState(urlQuery);
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const debounceTimeout = useRef();
 
@@ -82,6 +84,14 @@ export default function App() {
     };
     loadProducts();
   }, []);
+
+  // A search started from the navbar arrives as /?q=…
+  useEffect(() => {
+    if (!urlQuery) return;
+    setSearchQuery(urlQuery);
+    setDebouncedQuery(urlQuery.trim());
+    window.scrollTo({ top: 0 });
+  }, [urlQuery]);
 
   useEffect(() => {
     if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
@@ -223,7 +233,10 @@ export default function App() {
             />
             {searchQuery && (
               <button
-                onClick={() => setSearchQuery("")}
+                onClick={() => {
+                  setSearchQuery("");
+                  if (urlQuery) setSearchParams({}, { replace: true });
+                }}
                 className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-ink-muted hover:bg-cream-100"
                 aria-label="Clear search"
               >

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import logo from "./assets/logo.webp";
 import { rememberPath } from "./returnTo";
+import { NavSearchInline, NavSearchMobile } from "./NavSearch";
 
 const primaryLinks = [
   { to: "/categories", label: "Categories" },
@@ -142,12 +143,18 @@ export default function Navbar() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 lg:flex-1 lg:justify-end">
+            <NavSearchInline className="hidden lg:block w-full min-w-[9rem] max-w-[11rem] xl:max-w-[15rem]" />
+            <div className="lg:hidden">
+              <NavSearchMobile />
+            </div>
             <Link
               to="/add-item"
-              className="hidden lg:inline-flex btn h-9 bg-white text-brand-800 hover:bg-brand-50"
+              className="hidden lg:inline-flex btn h-9 px-2.5 xl:px-4 bg-white text-brand-800 hover:bg-brand-50"
+              aria-label="Add item"
+              title="Add item"
             >
-              <Plus className="w-4 h-4" /> Add item
+              <Plus className="w-4 h-4" /> <span className="hidden xl:inline">Add item</span>
             </Link>
 
             {user ? (

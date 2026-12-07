@@ -10,9 +10,8 @@
 //   on save: taggedProducts: tagsInText(text, tags)
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, getDocs, query, where } from "firebase/firestore";
 import { Tag } from "lucide-react";
-import { db } from "./firebase";
+import { loadProducts, norm } from "./productIndex";
 
 const MIN_CHARS = 3; // letters typed before suggestions appear
 const MAX_WORDS = 4; // longest phrase (in words) checked against product names
@@ -25,27 +24,6 @@ const STOPWORDS = new Set(
   )
 );
 
-const norm = (s) => (s || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-
-// ── Product list, loaded once and shared by every input on the page ──
-let productsPromise = null;
-function loadProducts() {
-  if (!productsPromise) {
-    productsPromise = getDocs(query(collection(db, "products"), where("approved", "==", true)))
-      .then((snap) =>
-        snap.docs
-          .map((d) => ({ id: d.id, name: d.data().name }))
-          .filter((p) => p.name)
-          .map((p) => ({ ...p, words: norm(p.name).split(" ") }))
-      )
-      .catch((err) => {
-        console.error("Failed to load products for tagging:", err);
-        productsPromise = null;
-        return [];
-      });
-  }
-  return productsPromise;
-}
 
 function useProducts() {
   const [products, setProducts] = useState([]);
