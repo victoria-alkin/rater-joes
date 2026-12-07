@@ -1,35 +1,37 @@
-import React, { Suspense, lazy } from 'react'
+import React, { Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import lazyWithReload from "./lazyWithReload";
+import ErrorBoundary from "./ErrorBoundary";
 import './index.css'
 import { AuthProvider } from "./AuthContext";
 import { HelmetProvider } from "react-helmet-async";
 import { FeedbackHost } from "./feedback";
 
-// Lazy load all major route components
-const App = lazy(() => import('./App.jsx'));
-const AuthForm = lazy(() => import('./AuthForm.jsx'));
-const AddItemForm = lazy(() => import('./AddItemForm'));
-const ProductPage = lazy(() => import('./ProductPage'));
-const Contact = lazy(() => import('./Contact'));
-const PendingProducts = lazy(() => import('./PendingProducts.jsx'));
-const ChatBoard = lazy(() => import('./ChatBoard.jsx'));
-const Seasonal = lazy(() => import('./Seasonal.jsx'));
-const PendingReviewImages = lazy(() => import('./PendingReviewImages.jsx'));
-const CategoryPage = lazy(() => import('./CategoryPage'));
-const AllCategoriesPage = lazy(() => import('./AllCategoriesPage'));
-const SubmitRecipePage = lazy(() => import('./SubmitRecipePage'));
-const RecipesPage = lazy(() => import('./RecipesPage'));
-const PendingRecipes = lazy(() => import('./PendingRecipes'));
-const RecipeDetailPage = lazy(() => import('./RecipeDetailPage'));
-const EditRecipeForm = lazy(() => import('./EditRecipeForm.jsx'));
-const NewArrivals = lazy(() => import('./NewArrivals.jsx'));
-const ProductNotFound = lazy(() => import('./ProductNotFound.jsx'));
-const EditProductPage = lazy(() => import('./EditProductPage.jsx'));
-const MyListsPage = lazy(() => import('./MyListPage.jsx'));
-const TrendingPage = lazy(() => import('./TrendingPage.jsx'));
-const AuthActionPage = lazy(() => import('./AuthActionPage.jsx'));
-const RecentlyDeleted = lazy(() => import('./RecentlyDeleted.jsx'));
+// Lazy load all major route components (reloads once if a deploy renamed the files)
+const App = lazyWithReload(() => import('./App.jsx'));
+const AuthForm = lazyWithReload(() => import('./AuthForm.jsx'));
+const AddItemForm = lazyWithReload(() => import('./AddItemForm'));
+const ProductPage = lazyWithReload(() => import('./ProductPage'));
+const Contact = lazyWithReload(() => import('./Contact'));
+const PendingProducts = lazyWithReload(() => import('./PendingProducts.jsx'));
+const ChatBoard = lazyWithReload(() => import('./ChatBoard.jsx'));
+const Seasonal = lazyWithReload(() => import('./Seasonal.jsx'));
+const PendingReviewImages = lazyWithReload(() => import('./PendingReviewImages.jsx'));
+const CategoryPage = lazyWithReload(() => import('./CategoryPage'));
+const AllCategoriesPage = lazyWithReload(() => import('./AllCategoriesPage'));
+const SubmitRecipePage = lazyWithReload(() => import('./SubmitRecipePage'));
+const RecipesPage = lazyWithReload(() => import('./RecipesPage'));
+const PendingRecipes = lazyWithReload(() => import('./PendingRecipes'));
+const RecipeDetailPage = lazyWithReload(() => import('./RecipeDetailPage'));
+const EditRecipeForm = lazyWithReload(() => import('./EditRecipeForm.jsx'));
+const NewArrivals = lazyWithReload(() => import('./NewArrivals.jsx'));
+const ProductNotFound = lazyWithReload(() => import('./ProductNotFound.jsx'));
+const EditProductPage = lazyWithReload(() => import('./EditProductPage.jsx'));
+const MyListsPage = lazyWithReload(() => import('./MyListPage.jsx'));
+const TrendingPage = lazyWithReload(() => import('./TrendingPage.jsx'));
+const AuthActionPage = lazyWithReload(() => import('./AuthActionPage.jsx'));
+const RecentlyDeleted = lazyWithReload(() => import('./RecentlyDeleted.jsx'));
 
 function Loader() {
   return (
@@ -39,11 +41,18 @@ function Loader() {
   );
 }
 
+// Resets the error screen when the visitor navigates elsewhere
+function RouteErrorBoundary({ children }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <HelmetProvider>
       <AuthProvider>
         <BrowserRouter>
+          <RouteErrorBoundary>
           <Suspense fallback={<Loader />}>
             <Routes>
               <Route path="/" element={<App />} />
@@ -71,6 +80,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/admin/deleted" element={<RecentlyDeleted />} />
             </Routes>
           </Suspense>
+          </RouteErrorBoundary>
           <FeedbackHost />
         </BrowserRouter>
       </AuthProvider>
