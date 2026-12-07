@@ -167,6 +167,14 @@ function HighlightOverlay({ fieldRef, text, ranges, multiline }) {
       field.style.color = "";
       st.color = getComputedStyle(field).color;
       field.style.color = prev;
+      // A one-line input centers its text vertically (and its caret with it), but
+      // a div puts text at the top. Make the line exactly as tall as the input's
+      // text area so the overlay text is centered the same way.
+      if (!multiline) {
+        const inner =
+          field.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        if (inner > 0) st.lineHeight = `${inner}px`;
+      }
       st.borderStyle = "solid";
       st.borderColor = "transparent";
       setStyle(st);
