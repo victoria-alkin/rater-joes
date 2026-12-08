@@ -12,8 +12,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
-import { useNavigate, Link } from "react-router-dom";
-import { Trash2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { softReject, purgeExpiredOnce } from "./adminTrash";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
@@ -83,10 +82,7 @@ export default function PendingRecipes() {
     <div className="page">
       <Navbar />
       <main className="flex-grow max-w-4xl mx-auto px-4 py-10">
-        <h1 className="text-3xl font-bold mb-2">Pending Recipes</h1>
-        <Link to="/admin/deleted" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-800 hover:underline mb-6">
-          <Trash2 className="w-4 h-4" /> Recently deleted
-        </Link>
+        <h1 className="text-3xl font-bold mb-6">Pending Recipes</h1>
 
         {pendingRecipes.length === 0 ? (
           <p>No recipes pending approval.</p>

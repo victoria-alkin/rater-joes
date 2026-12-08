@@ -3,7 +3,8 @@
 //
 //   <PhotoPicker files={photos} onChange={setPhotos} />
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ImagePlus, X, Crop, ChevronLeft, ChevronRight, RotateCcw, RotateCw } from "lucide-react";
+import { ImagePlus, X, Crop, ChevronLeft, ChevronRight, RotateCcw, RotateCw, ClipboardPaste } from "lucide-react";
+import { notify } from "./feedback";
 import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
@@ -37,6 +38,37 @@ export default function PhotoPicker({ files, onChange, max = 8, label = "Add pho
   // Paste photos anywhere in the form (Ctrl/Cmd+V)
   const rootRef = useRef(null);
   usePasteImages(rootRef, (picked) => onChange([...files, ...picked].slice(0, max)));
+
+  // "Paste photo" button: reads a copied image from the clipboard. Phones have
+  // no Ctrl+V, and their photo picker has no paste option. (iPhone shows its
+  // own "Paste" bubble to confirm.)
+  const canReadClipboard = typeof navigator !== "undefined" && !!navigator.clipboard?.read;
+  const pasteFromClipboard = async () => {
+    try {
+      const items = await navigator.clipboard.read();
+      const pasted = [];
+      for (const item of items) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (!type) continue;
+        const blob = await item.getType(type);
+        const ext = (type.split("/")[1] || "png").replace("jpeg", "jpg");
+        pasted.push(new File([blob], `pasted-${Date.now()}-${pasted.length}.${ext}`, { type }));
+      }
+      if (!pasted.length) {
+        notify("There's no photo on your clipboard. Copy a photo first, then tap Paste photo.", "error");
+        return;
+      }
+      await addFiles(pasted);
+      notify(pasted.length === 1 ? "Photo added." : `${pasted.length} photos added.`);
+    } catch (err) {
+      if (err?.name === "NotAllowedError") {
+        notify("Your browser didn't allow pasting. Try Ctrl+V (Cmd+V on a Mac), or add the photo from your files.", "error");
+      } else {
+        console.error("Paste failed:", err);
+        notify("Sorry, that couldn't be pasted. Try adding the photo from your files.", "error");
+      }
+    }
+  };
 
   const remove = (i) => onChange(files.filter((_, idx) => idx !== i));
 
@@ -135,11 +167,23 @@ export default function PhotoPicker({ files, onChange, max = 8, label = "Add pho
         }}
       />
 
-      {files.length > 0 && (
-        <p className="text-xs text-ink-faint mt-2">
-          The first photo is the cover. Tap a photo to preview it. You can also paste photos.
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
+        {canReadClipboard && files.length < max && (
+          <button
+            type="button"
+            onClick={pasteFromClipboard}
+            disabled={converting}
+            className="btn-ghost btn-sm h-8 -ml-2 text-brand-800"
+          >
+            <ClipboardPaste className="w-4 h-4" /> Paste photo
+          </button>
+        )}
+        <p className="text-xs text-ink-faint">
+          {files.length > 0
+            ? "The first photo is the cover. Tap a photo to preview it."
+            : <span className="hidden sm:inline">Or paste a copied photo with Ctrl+V (Cmd+V on a Mac).</span>}
         </p>
-      )}
+      </div>
 
       <Lightbox
         open={lightboxIndex >= 0}

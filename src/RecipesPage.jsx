@@ -211,15 +211,18 @@ export default function RecipesPage() {
               })}
             </div>
           )}
+        </div>
 
+        {/* Full-width, edge to edge like the banner at the top */}
+        <section className="relative h-28 sm:h-44 lg:h-52 mt-4 sm:mt-6 -mb-16 overflow-hidden bg-cream-100">
           <img
             src={recipesFooter}
-            className="w-full aspect-[3/1] sm:aspect-[5/1] object-cover rounded-2xl mt-10"
+            className="absolute inset-0 w-full h-full object-cover"
             alt=""
             loading="lazy"
             decoding="async"
           />
-        </div>
+        </section>
       </main>
       <Footer />
     </div>
