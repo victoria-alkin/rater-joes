@@ -47,7 +47,7 @@ import winesandliquorsThumb from "./assets/category-banners/winesandliquors-thum
 import plantsandflowersHeader from "./assets/category-banners/plantsandflowers-header.webp"
 import plantsandflowersFooter from "./assets/category-banners/plantsandflowers-footer.webp"
 import plantsandflowersThumb from "./assets/category-banners/plantsandflowers-thumb.webp"
-import otherHeader from "./assets/category-banners/other-header.webp"
+import otherHeader from "./assets/category-banners/other-header-retouched.webp"
 import otherFooter from "./assets/category-banners/other-footer.webp"
 import otherThumb from "./assets/category-banners/other-thumb.webp"
 
@@ -136,6 +136,7 @@ const categoryAssets = {
   },
   "Other": {
     headerImage: otherHeader,
+    headerPosition: "center 56%", // keep the "Other" lettering in frame
     footerImage: otherFooter,
     thumbnailImage: otherThumb,
   }
