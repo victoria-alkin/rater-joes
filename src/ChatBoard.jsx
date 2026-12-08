@@ -696,7 +696,7 @@ export default function ChatBoard() {
       <div className="flex-grow w-full max-w-5xl mx-auto px-4 pt-4 sm:pt-6 pb-8 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8 lg:items-start">
         <main className="w-full max-w-2xl mx-auto lg:mx-0 lg:max-w-none min-w-0">
           <p className="text-center lg:text-left text-ink-muted text-sm sm:text-base mb-4 sm:mb-5">
-            Share finds, ask questions and swap tips with other Trader Joe's fans.
+            Share finds, ask questions, and swap tips<span className="hidden sm:inline"> with other Trader Joe's fans</span>.
           </p>
 
           {/* Composer */}
@@ -836,7 +836,7 @@ export default function ChatBoard() {
             </form>
           ) : (
             <div className="card p-4 mb-4 flex items-center justify-between gap-3">
-              <span className="text-sm text-ink-muted">Join the conversation: post, comment and like.</span>
+              <span className="text-sm text-ink-muted">Join the conversation: post, comment, and like.</span>
               <Link to="/login" className="btn-primary h-9 shrink-0">Log in</Link>
             </div>
           )}
@@ -844,17 +844,17 @@ export default function ChatBoard() {
           {/* Search + sort */}
           {!loading && !loadError && posts.length > 0 && (
             <div className="mb-4">
-              <div className="flex flex-col sm:flex-row gap-2">
+              <div className="flex gap-2">
                 <div className="relative flex-1 min-w-0">
-                  <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
+                  <Search className="w-4 h-4 absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
                   <input
                     type="search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     onKeyDown={(e) => e.key === "Escape" && setSearch("")}
-                    placeholder="Search the chat"
+                    placeholder="Search"
                     aria-label="Search the chat"
-                    className="w-full h-10 rounded-full bg-white border border-cream-200 pl-10 pr-10 text-[15px] placeholder:text-ink-faint focus:outline-none focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition [&::-webkit-search-cancel-button]:hidden"
+                    className={`w-full h-10 rounded-full bg-white border border-cream-200 pl-9 sm:pl-10 ${search ? "pr-9 sm:pr-10" : "pr-2"} text-[15px] placeholder:text-ink-faint focus:outline-none focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition [&::-webkit-search-cancel-button]:hidden`}
                   />
                   {search && (
                     <button
@@ -867,7 +867,7 @@ export default function ChatBoard() {
                     </button>
                   )}
                 </div>
-                <div className="inline-flex self-start sm:self-auto p-1 rounded-full bg-cream-100 shrink-0" role="tablist" aria-label="Sort posts">
+                <div className="inline-flex p-1 rounded-full bg-cream-100 shrink-0" role="tablist" aria-label="Sort posts">
                   {SORTS.map((o) => (
                     <button
                       key={o.id}
@@ -877,7 +877,7 @@ export default function ChatBoard() {
                         setSort(o.id);
                         setVisibleCount(PAGE_SIZE);
                       }}
-                      className={`h-8 px-3.5 rounded-full text-sm font-semibold transition ${
+                      className={`h-8 px-2 min-[380px]:px-2.5 sm:px-3.5 rounded-full text-[13px] sm:text-sm font-semibold transition ${
                         sort === o.id ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink"
                       }`}
                     >
