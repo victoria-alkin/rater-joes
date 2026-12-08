@@ -15,7 +15,7 @@ import { useAuth } from "./AuthContext";
 import categories from "./categories";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
-import groceriesImage from "./assets/groceries.webp";
+import groceriesImage from "./assets/groceries3.webp";
 import ProductCard from "./ProductCard";
 import NewActivityWindow from "./NewActivityWindow";
 import usePageTracking from "./usePageTracking";
@@ -29,7 +29,7 @@ function slugifyCategory(category) {
 }
 
 // Background color of the hero artwork, so the mobile hero blends into it
-const HERO_CREAM = "#f6f0e0";
+const HERO_CREAM = "#f6eed8";
 // Mobile produce strip crop: the image is pinned to the right edge (bread bag,
 // broccoli, grapefruit side), scaled so the strip shows the band from ~10% to
 // ~38% of the image height (the fruit in the top row).
