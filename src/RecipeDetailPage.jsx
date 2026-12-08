@@ -598,18 +598,21 @@ export default function RecipeDetailPage() {
                 <Avatar name={userProfile?.nickname || user.email} />
                 <div className="relative flex-1">
                   <MentionInput
-                    type="text"
+                    as="textarea"
+                    rows={1}
+                    autoGrow
+                    enterToSubmit
                     value={commentText}
                     onChange={setCommentText}
                     tags={commentTags}
                     onTag={(p) => setCommentTags((prev) => addTag(prev, p))}
                     placeholder="Write a comment…"
-                    className="w-full h-11 rounded-full bg-white border border-cream-200 pl-4 pr-12 text-[15px] placeholder:text-ink-faint focus:outline-none focus:border-brand-300 focus:ring-4 focus:ring-brand-100 transition"
+                    className="block w-full min-h-11 resize-none overflow-hidden rounded-[22px] bg-white border border-cream-200 pl-4 pr-12 py-[11px] text-[15px] leading-[1.4] placeholder:text-ink-faint focus:outline-none focus:border-brand-300 focus:ring-4 focus:ring-brand-100 transition-colors"
                   />
                   <button
                     type="submit"
                     disabled={!commentText.trim() || posting}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-brand-800 hover:bg-cream-100 disabled:text-ink-faint/50"
+                    className="absolute right-1 bottom-1 w-9 h-9 rounded-full flex items-center justify-center text-brand-800 hover:bg-cream-100 disabled:text-ink-faint/50"
                     aria-label="Post comment"
                   >
                     <Send className="w-4 h-4" />

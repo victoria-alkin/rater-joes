@@ -717,14 +717,17 @@ export default function ChatBoard() {
                             e.preventDefault();
                             handleNewComment(post.id);
                           }}
-                          className="flex items-center gap-2"
+                          className="flex items-start gap-2"
                         >
-                          <Avatar name={myName || user.email} size="w-8 h-8 text-xs" />
+                          <Avatar name={myName || user.email} size="w-8 h-8 text-xs mt-1" />
                           <div className="relative flex-1 min-w-0">
                             <MentionInput
+                              as="textarea"
+                              rows={1}
                               id={`comment-input-${post.id}`}
-                              type="text"
                               placeholder={target ? `Reply to ${target.name}…` : "Comment on this post…"}
+                              autoGrow
+                              enterToSubmit
                               onKeyDown={(e) => {
                                 if (e.key === "Escape" && target) setReplyTarget((prev) => ({ ...prev, [post.id]: null }));
                               }}
@@ -734,9 +737,9 @@ export default function ChatBoard() {
                               onTag={(p) =>
                                 setCommentTaggedProducts((prev) => ({ ...prev, [post.id]: addTag(prev[post.id] || [], p) }))
                               }
-                              className="w-full h-10 rounded-full bg-cream-100 border border-transparent pl-4 pr-20 text-[15px] placeholder:text-ink-faint focus:outline-none focus:bg-white focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition"
+                              className="block w-full min-h-10 resize-none overflow-hidden rounded-[20px] bg-cream-100 border border-transparent pl-4 pr-20 py-[9px] text-[15px] leading-[1.4] placeholder:text-ink-faint focus:outline-none focus:bg-white focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition-colors"
                             />
-                            <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center">
+                            <div className="absolute right-1 bottom-1 flex items-center">
                               <button
                                 type="button"
                                 onClick={() =>

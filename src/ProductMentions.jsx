@@ -241,7 +241,23 @@ function HighlightOverlay({ fieldRef, text, ranges, multiline }) {
 }
 
 /** Text input/textarea with product suggestions. Extra props go to the field. */
-export function MentionInput({ as = "input", value, onChange, onTag, tags = [], inputRef, wrapperClassName = "", ...rest }) {
+// Extra options (textarea only):
+//   autoGrow      wrap the text and grow with it (up to maxHeight, then scroll)
+//   enterToSubmit Enter sends the form (Shift+Enter = new line), like a chat box.
+// In any textarea, Ctrl/Cmd+Enter sends the form.
+export function MentionInput({
+  as = "input",
+  value,
+  onChange,
+  onTag,
+  tags = [],
+  inputRef,
+  wrapperClassName = "",
+  autoGrow = false,
+  maxHeight = 160,
+  enterToSubmit = false,
+  ...rest
+}) {
   const products = useProducts();
   const ownRef = useRef(null);
   const ref = inputRef || ownRef;
@@ -250,6 +266,16 @@ export function MentionInput({ as = "input", value, onChange, onTag, tags = [], 
   const [active, setActive] = useState(0);
   const [navigated, setNavigated] = useState(false); // used arrow keys, so Enter picks
   const [dismissedAt, setDismissedAt] = useState(null);
+
+  // Grow/shrink with the text, including changes made in code (tagging, clearing after sending)
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!autoGrow || !el) return;
+    el.style.height = "auto";
+    const h = el.scrollHeight + 2; // + borders
+    el.style.height = `${Math.min(h, maxHeight)}px`;
+    el.style.overflowY = h > maxHeight ? "auto" : "hidden";
+  }, [value, autoGrow, maxHeight, ref]);
 
   const ranges = useMemo(() => tagRanges(value || "", tags), [value, tags]);
   const sugg = useMemo(() => findSuggestions(value || "", caret, products, ranges), [value, caret, products, ranges]);
@@ -302,6 +328,13 @@ export function MentionInput({ as = "input", value, onChange, onTag, tags = [], 
       if (e.key === "Escape") {
         e.preventDefault();
         setDismissedAt(sugg.start);
+        return;
+      }
+    }
+    if (as === "textarea" && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      if (e.ctrlKey || e.metaKey || enterToSubmit) {
+        e.preventDefault();
+        e.currentTarget.form?.requestSubmit();
         return;
       }
     }

@@ -213,16 +213,14 @@ export default function CategoryPage() {
               <p className="text-ink-muted">No matching products found in this category.</p>
             </div>
           )}
-
-          {assets.footerImage && (
-            <img
-              src={assets.footerImage}
-              alt=""
-              loading="lazy"
-              className="w-full aspect-[3/1] sm:aspect-[5/1] object-cover rounded-2xl mt-10"
-            />
-          )}
         </div>
+
+        {/* Full-width, edge to edge like the banner at the top */}
+        {assets.footerImage && (
+          <section className="relative h-28 sm:h-44 lg:h-52 mt-4 sm:mt-6 -mb-16 overflow-hidden bg-cream-100">
+            <img src={assets.footerImage} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+          </section>
+        )}
       </main>
 
       <Footer />
