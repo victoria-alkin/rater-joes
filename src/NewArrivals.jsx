@@ -57,7 +57,7 @@ export default function NewArrivals() {
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
             <div>
               <h2 className="font-display text-2xl sm:text-3xl font-semibold leading-tight flex items-center gap-2">
-                <Sparkles className="w-6 h-6 text-brand-700" /> New at Trader Joe's
+                New at Trader Joe's
               </h2>
               <p className="text-sm sm:text-base text-ink-muted mt-1">
                 Products that just hit the shelves

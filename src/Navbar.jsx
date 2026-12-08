@@ -24,6 +24,7 @@ import {
 import logo from "./assets/logo.webp";
 import { rememberPath } from "./returnTo";
 import { NavSearchInline, NavSearchMobile } from "./NavSearch";
+import NotificationBell from "./NotificationBell";
 
 const primaryLinks = [
   { to: "/categories", label: "Categories" },
@@ -123,7 +124,7 @@ export default function Navbar() {
       <header className="sticky top-0 z-40 bg-brand-800 text-white pt-safe shadow-sm">
         <div className="container-page flex h-14 lg:h-16 items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-2 shrink-0" aria-label="Rater Joe's home">
-            <img src={logo} alt="" className="w-8 h-8 rounded-full object-cover ring-2 ring-white/80" />
+            <img src={logo} alt="" className="w-8 h-8 rounded-full object-cover ring-2 ring-[#4a0a1d]" />
             <span className="font-display text-xl font-semibold tracking-tight">Rater Joe's</span>
           </Link>
 
@@ -151,13 +152,15 @@ export default function Navbar() {
             </div>
             <Link
               to="/add-item"
-              className="hidden lg:inline-flex btn h-9 px-2.5 xl:px-4 bg-white text-brand-800 hover:bg-brand-50"
+              // The home page has its own "Add item" button beside its search bar
+              className={`hidden ${location.pathname === "/" ? "" : "lg:inline-flex"} btn h-9 px-2.5 xl:px-4 bg-white text-brand-800 hover:bg-brand-50`}
               aria-label="Add item"
               title="Add item"
             >
               <Plus className="w-4 h-4" /> <span className="hidden xl:inline">Add item</span>
             </Link>
 
+            {user && <NotificationBell />}
             {user ? (
               <div className="relative" ref={dropdownRef}>
                 {/* Mobile: avatar opens the sheet; desktop: dropdown */}

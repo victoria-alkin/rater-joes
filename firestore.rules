@@ -15,6 +15,16 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // In-site notifications: written only by Cloud Functions. People can read
+    // their own, mark them read, and delete them.
+    match /notifications/{notificationId} {
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+      allow create: if false;
+    }
+
     // Product edits (pending products)
     match /product_edits/{editId} {
       allow read, update, delete: if isAdmin();

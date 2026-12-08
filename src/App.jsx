@@ -8,7 +8,7 @@ import EmptyIcon from "./EmptyIcon";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
 import { Link, useSearchParams } from "react-router-dom";
-import { Search, X, ChevronRight, LayoutGrid, ArrowRight } from "lucide-react";
+import { Search, X, ChevronRight, LayoutGrid, ArrowRight, Plus } from "lucide-react";
 import "./index.css";
 
 import { useAuth } from "./AuthContext";
@@ -254,7 +254,8 @@ export default function App() {
 
         {/* ───── Search (overlaps hero) ───── */}
         <div id="search-section" className="container-page -mt-3 sm:-mt-6 lg:mt-4 relative z-10">
-          <div className="relative max-w-2xl lg:mx-auto">
+          <div className="max-w-2xl lg:max-w-3xl lg:mx-auto flex gap-2.5">
+          <div className="relative flex-1 min-w-0">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-faint pointer-events-none" />
             <input
               type="search"
@@ -277,6 +278,11 @@ export default function App() {
                 <X className="w-4 h-4" />
               </button>
             )}
+          </div>
+          {/* Desktop: adding a product sits beside the search (not in the top bar) */}
+          <Link to="/add-item" className="hidden lg:inline-flex btn-primary h-12 px-5 rounded-2xl shadow-lift shrink-0">
+            <Plus className="w-4 h-4" /> Add item
+          </Link>
           </div>
         </div>
 

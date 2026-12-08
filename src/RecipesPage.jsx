@@ -7,7 +7,7 @@ import { Search, Plus, X, ChefHat } from "lucide-react";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import LazyImage from "./LazyImage";
-import recipesHeader from "./assets/recipes-header.webp";
+import recipesHeader from "./assets/recipes-header_v2.webp";
 import recipesFooter from "./assets/recipes-footer.webp"
 import recipeCategories from "./recipeCategories";
 import { BannerBackLink } from "./BackLink";
@@ -80,7 +80,7 @@ export default function RecipesPage() {
       <Navbar />
       <main className="flex-grow">
         <section className="relative h-28 sm:h-40 lg:h-44 overflow-hidden bg-cream-100">
-          {/* Wide screens: the artwork is shown at most 1000px wide (stretched
+          {/* Wide screens: the artwork is shown at most 1200px wide (stretched
               wider, a short banner would crop the "Recipes" lettering), with
               a blurred copy filling the sides */}
           <img
@@ -91,7 +91,7 @@ export default function RecipesPage() {
           />
           <img
             src={recipesHeader}
-            className="absolute inset-0 w-full h-full object-cover lg:left-1/2 lg:-translate-x-1/2 lg:w-[1000px] lg:max-w-none lg:[mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]"
+            className="absolute inset-0 w-full h-full object-cover lg:left-1/2 lg:-translate-x-1/2 lg:w-[1200px] lg:max-w-none lg:[mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]"
             alt=""
             loading="eager"
             fetchpriority="high"
