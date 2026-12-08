@@ -379,21 +379,39 @@ export function MentionInput({ as = "input", value, onChange, onTag, tags = [], 
 }
 
 /** Show text with tagged product names (or older "[Name]" tags) turned into links. */
-export function ProductMentionText({ text, tags }) {
+export function ProductMentionText({ text, tags, highlight }) {
   const t = text || "";
   const ranges = tagRanges(t, tags);
-  if (!ranges.length) return t;
+  const mark = (str, key) => markTerms(str, highlight, key);
+  if (!ranges.length) return mark(t, "t");
   const out = [];
   let at = 0;
   ranges.forEach((r, i) => {
-    if (r.start > at) out.push(t.slice(at, r.start));
+    if (r.start > at) out.push(mark(t.slice(at, r.start), `s${i}`));
     out.push(
       <Link key={i} to={`/products/${r.tag.id}`} className="font-semibold text-brand-800 hover:underline">
-        {r.tag.name}
+        {mark(r.tag.name, `l${i}`)}
       </Link>
     );
     at = r.end;
   });
-  out.push(t.slice(at));
+  out.push(mark(t.slice(at), "end"));
   return out;
+}
+
+/** Wrap search words found in `str` in <mark> (case-insensitive). */
+export function markTerms(str, terms, keyPrefix = "m") {
+  if (!str || !terms?.length) return str;
+  // Terms come from norm(): only letters, digits and spaces, so no escaping needed
+  const parts = str.split(new RegExp(`(${terms.join("|")})`, "ig"));
+  if (parts.length === 1) return str;
+  return parts.map((part, i) =>
+    i % 2 ? (
+      <mark key={`${keyPrefix}${i}`} className="bg-amber-100 text-inherit rounded px-0.5 -mx-0.5">
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  );
 }

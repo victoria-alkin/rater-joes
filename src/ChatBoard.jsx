@@ -9,6 +9,7 @@ import {
   Send,
   Trash2,
   ChevronDown,
+  Search,
 } from "lucide-react";
 import {
   collection,
@@ -36,6 +37,7 @@ import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
 import EmptyIcon from "./EmptyIcon";
+import { norm } from "./productIndex";
 import { MentionInput, ProductMentionText, addTag, tagsInText, removeTagText } from "./ProductMentions";
 
 // Comments start collapsed to the newest one plus a "View all N comments"
@@ -185,6 +187,8 @@ export default function ChatBoard() {
   const [commentTaggerOpen, setCommentTaggerOpen] = useState({});
   const [highlightedPostId, setHighlightedPostId] = useState(null);
   const [searchParams] = useSearchParams();
+  // Search the chat (posts, comments, names and tagged products); ?q= prefills it
+  const [search, setSearch] = useState(() => searchParams.get("q") || "");
   const postRefs = useRef({});
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxImages, setLightboxImages] = useState([]);
@@ -516,6 +520,24 @@ export default function ChatBoard() {
           .filter(Boolean)
           .map((p) => ({ id: p.id, name: p.name }));
 
+  // ── Search ──
+  const terms = norm(search).split(" ").filter(Boolean);
+  const searching = terms.length > 0;
+  const hayOf = (item) => norm([item.text, nameFor(item), ...tagsFor(item).map((t) => t.name)].join(" "));
+  const hasTerm = (hay) => terms.some((t) => hay.includes(t));
+  // Every word must appear somewhere in the conversation (post or its comments)
+  const results = searching
+    ? posts
+        .map((post) => {
+          const postComments = comments[post.id] || [];
+          const hays = postComments.map(hayOf);
+          const all = [hayOf(post), ...hays].join(" ");
+          if (!terms.every((t) => all.includes(t))) return null;
+          return { post, matchedComments: postComments.filter((_, i) => hasTerm(hays[i])) };
+        })
+        .filter(Boolean)
+    : posts.map((post) => ({ post, matchedComments: [] }));
+
   const openLightbox = (images, index) => {
     setLightboxImages(images.map((src) => ({ src })));
     setLightboxIndex(index);
@@ -646,6 +668,41 @@ export default function ChatBoard() {
           </div>
         )}
 
+        {/* Search */}
+        {!loading && !loadError && posts.length > 0 && (
+          <div className="mb-4">
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setSearch("")}
+                placeholder="Search the chat"
+                aria-label="Search the chat"
+                className="w-full h-10 rounded-full bg-white border border-cream-200 pl-10 pr-10 text-[15px] placeholder:text-ink-faint focus:outline-none focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition [&::-webkit-search-cancel-button]:hidden"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-ink-faint hover:text-ink hover:bg-cream-100"
+                  aria-label="Clear search"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+            {searching && (
+              <p className="text-sm text-ink-muted mt-2 px-1" role="status">
+                {results.length === 0
+                  ? "No conversations match your search."
+                  : `${results.length} ${results.length === 1 ? "conversation matches" : "conversations match"}.`}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Feed */}
         {loading ? (
           <div className="space-y-4">
@@ -672,10 +729,15 @@ export default function ChatBoard() {
           </div>
         ) : (
           <div className="space-y-4">
-            {posts.map((post) => {
+            {results.map(({ post, matchedComments }) => {
               const postComments = comments[post.id] || [];
               const expanded = !!expandedPosts[post.id];
-              const shownComments = expanded ? postComments : postComments.slice(-1);
+              // While searching, collapsed posts show the comments that match
+              const shownComments = expanded
+                ? postComments
+                : matchedComments.length
+                ? matchedComments
+                : postComments.slice(-1);
               const postLikes = likes[post.id] || [];
               const liked = !!user && postLikes.includes(user.uid);
               const likerNames = postLikes.map((uid) => likerName(uid, likerNicknames));
@@ -713,7 +775,7 @@ export default function ChatBoard() {
                   {/* Body */}
                   {post.text && (
                     <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line break-words">
-                      <ProductMentionText text={post.text} tags={tagsFor(post)} />
+                      <ProductMentionText text={post.text} tags={tagsFor(post)} highlight={terms} />
                     </p>
                   )}
 
@@ -780,7 +842,7 @@ export default function ChatBoard() {
                   {/* Comments */}
                   {postComments.length > 0 && (
                     <div className="mt-3 pt-3 border-t border-cream-100 space-y-3">
-                      {!expanded && postComments.length > 1 && (
+                      {!expanded && shownComments.length < postComments.length && (
                         <button
                           onClick={() => openComments(setExpandedPosts, post.id, false)}
                           className="text-sm font-semibold text-ink-muted hover:text-ink"
@@ -802,7 +864,7 @@ export default function ChatBoard() {
                                 <div className="text-[13px] font-semibold">{nameFor(comment)}</div>
                                 {comment.text && (
                                   <p className="text-[14px] leading-snug whitespace-pre-line break-words">
-                                    <ProductMentionText text={comment.text} tags={tagsFor(comment)} />
+                                    <ProductMentionText text={comment.text} tags={tagsFor(comment)} highlight={terms} />
                                   </p>
                                 )}
                               </div>
