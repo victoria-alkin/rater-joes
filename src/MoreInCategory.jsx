@@ -2,9 +2,8 @@
 // same category (best rated first), at the bottom of a product page.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, getDocs, query, where, limit } from "firebase/firestore";
 import { ChevronRight } from "lucide-react";
-import { db } from "./firebase";
+import { fetchCategoryProducts } from "./categoryProducts";
 import ProductCard from "./ProductCard";
 
 function slugifyCategory(category) {
@@ -20,11 +19,10 @@ export default function MoreInCategory({ category, excludeId }) {
   useEffect(() => {
     if (!category) return;
     let ignore = false;
-    getDocs(query(collection(db, "products"), where("category", "==", category), where("approved", "==", true), limit(40)))
-      .then((snap) => {
+    fetchCategoryProducts(category)
+      .then((all) => {
         if (ignore) return;
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
+        const list = all
           .filter((p) => p.id !== excludeId && !p.rejected)
           // Rated first (best average, then most reviews), then the rest
           .sort((a, b) => {

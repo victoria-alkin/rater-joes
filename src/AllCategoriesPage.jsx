@@ -24,7 +24,7 @@ export default function AllCategoriesPage() {
     loadProducts().then((list) => {
       if (!alive) return;
       const c = {};
-      list.forEach((p) => (c[p.category] = (c[p.category] || 0) + 1));
+      list.forEach((p) => p.categories.forEach((cat) => (c[cat] = (c[cat] || 0) + 1)));
       setCounts(c);
     });
     return () => { alive = false; };

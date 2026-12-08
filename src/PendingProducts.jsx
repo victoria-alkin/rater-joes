@@ -17,6 +17,7 @@ import { useNavigate } from "react-router-dom";
 import { softReject, purgeExpiredOnce } from "./adminTrash";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
+import { productCategories } from "./categories";
 
 export default function PendingProducts() {
   const { user } = useAuth();
@@ -109,6 +110,11 @@ export default function PendingProducts() {
       const updatePayload = {
         name: edit.name ?? existing.name ?? "",
         category: edit.category ?? existing.category ?? "",
+        // Edits made before multi-category support have no list: keep the
+        // product's current extra categories alongside the (new) main one
+        categories: Array.isArray(edit.categories)
+          ? edit.categories
+          : productCategories({ ...existing, category: edit.category ?? existing.category }),
         image: edit.image ?? existing.image ?? "",
         images,
         description: edit.description ?? existing.description ?? "",
@@ -178,7 +184,7 @@ export default function PendingProducts() {
                   className="border rounded-lg p-4 bg-white shadow space-y-2"
                 >
                   <h2 className="text-xl font-semibold">{item.name}</h2>
-                  <p className="text-sm text-gray-500">{item.category}</p>
+                  <p className="text-sm text-gray-500">{productCategories(item).join(" · ")}</p>
                   {item.seasonal && item.season && (
                     <p className="text-sm italic text-green-700">
                       Seasonal: {item.season}
@@ -236,7 +242,7 @@ export default function PendingProducts() {
                   className="border rounded-lg p-4 bg-white shadow space-y-2"
                 >
                   <h2 className="text-xl font-semibold">{item.name}</h2>
-                  <p className="text-sm text-gray-500">{item.category}</p>
+                  <p className="text-sm text-gray-500">{productCategories(item).join(" · ")}</p>
                   {(() => {
                     const same = editProposals.filter((e) => e.productId === item.productId);
                     if (same.length < 2) return null;

@@ -7,7 +7,8 @@ import shrinkImage from "./utils/shrinkImage";
 import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
 import usePasteImages from "./usePasteImages";
 import { db, getStorage } from "./firebase";
-import categories from "./categories";
+import categories, { productCategories } from "./categories";
+import ExtraCategoriesPicker from "./ExtraCategoriesPicker";
 import { useAuth } from "./AuthContext";
 import Cropper from "react-cropper";
 import "./assets/cropper.css";
@@ -21,6 +22,9 @@ function EditProductForm({ product, onCancel, onSave }) {
 
   const [name, setName] = useState(product.name);
   const [category, setCategory] = useState(product.category);
+  const [extraCategories, setExtraCategories] = useState(() =>
+    productCategories(product).filter((c) => c !== product.category)
+  );
   const [existingImages, setExistingImages] = useState(product.images || []);
   const [newImageFiles, setNewImageFiles] = useState([null]);
   const [description, setDescription] = useState(product.description || "");
@@ -110,6 +114,7 @@ function EditProductForm({ product, onCancel, onSave }) {
         productId: product.id,
         name,
         category,
+        categories: [category, ...extraCategories.filter((c) => c !== category)],
         images: allImages,
         description,
         seasonal: isSeasonal,
@@ -149,8 +154,12 @@ function EditProductForm({ product, onCancel, onSave }) {
 
           <select
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setExtraCategories((prev) => prev.filter((c) => c !== e.target.value));
+            }}
             className="field"
+            aria-label="Main category"
           >
             {categories.map((cat) => (
               <option key={cat} value={cat}>
@@ -158,6 +167,7 @@ function EditProductForm({ product, onCancel, onSave }) {
               </option>
             ))}
           </select>
+          <ExtraCategoriesPicker primary={category} value={extraCategories} onChange={setExtraCategories} />
 
           {/* Existing images */}
           {existingImages.length > 0 && (

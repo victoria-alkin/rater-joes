@@ -3,8 +3,7 @@ import EmptyIcon from "./EmptyIcon";
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Search, Plus, ChevronLeft, ShoppingBasket } from "lucide-react";
-import { collection, query, where, getDocs } from "firebase/firestore";
-import { db } from "./firebase";
+import { fetchCategoryProducts } from "./categoryProducts";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import ProductCard from "./ProductCard";
@@ -48,16 +47,7 @@ export default function CategoryPage() {
         return;
       }
       setLoading(true);
-      const q = query(
-        collection(db, "products"),
-        where("category", "==", displayCategory),
-        where("approved", "==", true)
-      );
-      const snapshot = await getDocs(q);
-      const productList = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
+      const productList = await fetchCategoryProducts(displayCategory);
       setProducts(productList);
       setLoading(false);
     };

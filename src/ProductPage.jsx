@@ -2,6 +2,7 @@ import { useParams, Link, useNavigate, useLocation, useSearchParams } from "reac
 import { notify, confirmDialog } from "./feedback";
 import { useState, useEffect } from "react";
 import { db, getStorage } from "./firebase";
+import { productCategories } from "./categories";
 import {
   collection,
   doc,
@@ -506,12 +507,17 @@ export default function ProductPage() {
             {/* ───── Info ───── */}
             <div>
               {product.category && (
-                <Link
-                  to={`/category/${slugifyCategory(product.category)}`}
-                  className="text-xs font-semibold uppercase tracking-wider text-brand-700 hover:underline"
-                >
-                  {product.category}
-                </Link>
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+                  {productCategories(product).map((c) => (
+                    <Link
+                      key={c}
+                      to={`/category/${slugifyCategory(c)}`}
+                      className="text-xs font-semibold uppercase tracking-wider text-brand-700 hover:underline"
+                    >
+                      {c}
+                    </Link>
+                  ))}
+                </div>
               )}
               <h1 className="font-display text-[1.75rem] sm:text-4xl font-semibold leading-tight mt-1">
                 {product.name}

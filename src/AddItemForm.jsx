@@ -7,6 +7,7 @@ import { db, getStorage } from "./firebase";
 import { useAuth } from "./AuthContext";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import categories from "./categories";
+import ExtraCategoriesPicker from "./ExtraCategoriesPicker";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import { addMonths } from "date-fns";
@@ -29,6 +30,7 @@ export default function AddItemForm() {
   const [name, setName] = useState("");
   const [debouncedName, setDebouncedName] = useState("");
   const [category, setCategory] = useState(initialCategory);
+  const [extraCategories, setExtraCategories] = useState([]);
   const [photos, setPhotos] = useState([]);
   const [description, setDescription] = useState("");
   const [isSeasonal, setIsSeasonal] = useState(false);
@@ -79,6 +81,7 @@ export default function AddItemForm() {
     setShowErrors(false);
     setName("");
     setCategory(initialCategory);
+    setExtraCategories([]);
     setPhotos([]);
     setDescription("");
     setIsSeasonal(false);
@@ -132,6 +135,7 @@ export default function AddItemForm() {
       await addDoc(collection(db, "products"), {
         name: name.trim(),
         category,
+        categories: [category, ...extraCategories.filter((c) => c !== category)],
         images: imageUrls,
         thumbnailUrls: imageUrls.map(() => null),
         description: description.trim(),
@@ -258,7 +262,10 @@ export default function AddItemForm() {
             <select
               id="product-category"
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setExtraCategories((prev) => prev.filter((c) => c !== e.target.value));
+              }}
               className={`input ${categoryError ? ERROR_INPUT : ""}`}
               aria-invalid={categoryError || undefined}
             >
@@ -268,6 +275,9 @@ export default function AddItemForm() {
               ))}
             </select>
           </Field>
+          {category && (
+            <ExtraCategoriesPicker primary={category} value={extraCategories} onChange={setExtraCategories} />
+          )}
         </FormSection>
 
         <FormSection title="Photos" hint="A clear photo of the package helps people recognize it in the store.">

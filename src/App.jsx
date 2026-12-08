@@ -12,7 +12,7 @@ import { Search, X, ChevronRight, LayoutGrid, ArrowRight } from "lucide-react";
 import "./index.css";
 
 import { useAuth } from "./AuthContext";
-import categories from "./categories";
+import categories, { productCategories } from "./categories";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import groceriesImage from "./assets/groceries3.webp";
@@ -124,7 +124,8 @@ export default function App() {
   const categorized = useMemo(() => {
     const map = {};
     for (const cat of categories) map[cat] = [];
-    for (const p of products) if (map[p.category]) map[p.category].push(p);
+    // A product in several categories shows up in each of those rows
+    for (const p of products) for (const c of productCategories(p)) if (map[c]) map[c].push(p);
     return map;
   }, [products]);
 
