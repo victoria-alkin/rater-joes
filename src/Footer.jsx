@@ -19,7 +19,7 @@ export default function Footer() {
         <div className="container-page py-8 flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="max-w-xs">
             <Link to="/" className="flex items-center gap-2">
-              <img src={logo} alt="" className="w-8 h-8" />
+              <img src={logo} alt="" className="w-9 h-9 rounded-lg" />
               <span className="font-display text-lg font-semibold text-ink">Rater Joe's</span>
             </Link>
             <p className="mt-2 text-[13px] leading-relaxed">

@@ -122,9 +122,7 @@ export default function Navbar() {
       <header className="sticky top-0 z-40 bg-brand-800 text-white pt-safe shadow-sm">
         <div className="container-page flex h-14 lg:h-16 items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-2 shrink-0" aria-label="Rater Joe's home">
-            <span className="w-8 h-8 rounded-full bg-white flex items-center justify-center overflow-hidden">
-              <img src={logo} alt="" className="w-7 h-7 object-contain" />
-            </span>
+            <img src={logo} alt="" className="w-8 h-8 rounded-full object-cover ring-2 ring-white/80" />
             <span className="font-display text-xl font-semibold tracking-tight">Rater Joe's</span>
           </Link>
 
