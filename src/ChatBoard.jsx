@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { notify, confirmDialog } from "./feedback";
 import {
   X,
@@ -9,7 +9,11 @@ import {
   Send,
   Trash2,
   ChevronDown,
+  ChevronRight,
   Search,
+  Share2,
+  ShoppingBasket,
+  Lightbulb,
 } from "lucide-react";
 import {
   collection,
@@ -32,12 +36,12 @@ import { useAuth } from "./AuthContext";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import chatboardImg from "./assets/chatboard2.webp";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
 import EmptyIcon from "./EmptyIcon";
-import { norm } from "./productIndex";
+import { norm, loadProducts } from "./productIndex";
 import { MentionInput, ProductMentionText, addTag, tagsInText, removeTagText } from "./ProductMentions";
 
 // Comments start collapsed to the newest one plus a "View all N comments"
@@ -66,10 +70,42 @@ function formatTimestamp(timestamp) {
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
+// Soft colours so different people are easy to tell apart at a glance
+const AVATAR_COLORS = [
+  "bg-brand-50 text-brand-800",
+  "bg-amber-100 text-amber-900",
+  "bg-emerald-100 text-emerald-900",
+  "bg-sky-100 text-sky-900",
+  "bg-violet-100 text-violet-900",
+  "bg-orange-100 text-orange-900",
+  "bg-teal-100 text-teal-900",
+  "bg-rose-100 text-rose-900",
+];
+
+function avatarColor(name) {
+  let h = 0;
+  for (const ch of name || "") h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+
+const millis = (t) => (t?.toMillis ? t.toMillis() : t?.seconds ? t.seconds * 1000 : Date.now());
+
+function fullDate(timestamp) {
+  if (!timestamp?.toDate) return "";
+  return timestamp.toDate().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+const SORTS = [
+  { id: "new", label: "Newest" },
+  { id: "active", label: "Active" },
+  { id: "top", label: "Popular" },
+];
+const PAGE_SIZE = 15;
+
 function Avatar({ name, size = "w-10 h-10 text-sm" }) {
   return (
     <span
-      className={`${size} shrink-0 rounded-full bg-brand-50 text-brand-800 font-semibold flex items-center justify-center`}
+      className={`${size} shrink-0 rounded-full ${avatarColor(name)} font-semibold flex items-center justify-center`}
       aria-hidden="true"
     >
       {(name || "?").charAt(0).toUpperCase()}
@@ -189,6 +225,9 @@ export default function ChatBoard() {
   const [searchParams] = useSearchParams();
   // Search the chat (posts, comments, names and tagged products); ?q= prefills it
   const [search, setSearch] = useState(() => searchParams.get("q") || "");
+  const [sort, setSort] = useState("new");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const navigate = useNavigate();
   const postRefs = useRef({});
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxImages, setLightboxImages] = useState([]);
@@ -233,13 +272,18 @@ export default function ChatBoard() {
     if (highlightedPostId && postRefs.current[highlightedPostId]) {
       // Make sure the linked post's comments are visible
       setExpandedPosts((prev) => ({ ...prev, [highlightedPostId]: true }));
-      const timeout = setTimeout(() => {
-        postRefs.current[highlightedPostId]?.scrollIntoView({ behavior: "smooth", block: "center" });
-        setTimeout(() => setHighlightedPostId(null), 3000);
-      }, 90);
-      return () => clearTimeout(timeout);
+      const id = highlightedPostId;
+      const scroll = (behavior) => postRefs.current[id]?.scrollIntoView({ behavior, block: "center" });
+      // Photos above the post can finish loading after the first scroll and push
+      // it down, so line it up again a moment later
+      const timers = [
+        setTimeout(() => scroll("smooth"), 90),
+        setTimeout(() => scroll("smooth"), 1200),
+        setTimeout(() => setHighlightedPostId(null), 4000),
+      ];
+      return () => timers.forEach(clearTimeout);
     }
-  }, [highlightedPostId, posts]);
+  }, [highlightedPostId, posts, visibleCount]);
 
   useEffect(() => {
     const unsubscribers = [];
@@ -297,13 +341,15 @@ export default function ChatBoard() {
     return () => unsubscribers.forEach((u) => u());
   }, [comments]);
 
+  // Approved products (with thumbnails), shared with the navbar search
   useEffect(() => {
-    const fetchProducts = async () => {
-      const snap = await getDocs(collection(db, "products"));
-      setProducts(snap.docs.map((d) => ({ id: d.id, name: d.data().name })));
+    let ignore = false;
+    loadProducts().then((list) => !ignore && setProducts(list));
+    return () => {
+      ignore = true;
     };
-    fetchProducts();
   }, []);
+  const productById = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products]);
 
   const likerName = (uid, map) =>
     map[uid] || (user && uid === user.uid ? myName : null) || "Anonymous";
@@ -378,13 +424,6 @@ export default function ChatBoard() {
     },
     !!user
   );
-
-  const handlePostImageChange = (index, file) => {
-    const updated = [...newPostImages];
-    updated[index] = file;
-    if (updated.every((f) => f !== null)) updated.push(null);
-    setNewPostImages(updated);
-  };
 
   const handleRemovePostImage = (index) => {
     const updated = [...newPostImages];
@@ -538,6 +577,86 @@ export default function ChatBoard() {
         .filter(Boolean)
     : posts.map((post) => ({ post, matchedComments: [] }));
 
+  // Sorting: newest posts, most recent activity (post or comment), or most liked/discussed
+  const lastActivity = (post) =>
+    Math.max(millis(post.createdAt), ...(comments[post.id] || []).map((c) => millis(c.createdAt)));
+  const popularity = (post) => (likes[post.id]?.length || 0) + (comments[post.id]?.length || 0) * 1.5;
+  const sorted =
+    sort === "new"
+      ? results
+      : [...results].sort((a, b) =>
+          sort === "active"
+            ? lastActivity(b.post) - lastActivity(a.post)
+            : popularity(b.post) - popularity(a.post) || millis(b.post.createdAt) - millis(a.post.createdAt)
+        );
+  // Show posts a page at a time (all matches while searching)
+  const shown = searching ? sorted : sorted.slice(0, visibleCount);
+
+  // A shared link to an older post (?post=ID) must render it, even past the first page
+  useEffect(() => {
+    if (!highlightedPostId) return;
+    const i = posts.findIndex((p) => p.id === highlightedPostId);
+    if (i >= visibleCount) setVisibleCount(i + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightedPostId, posts]);
+
+  // Products mentioned most across posts and comments (desktop sidebar)
+  const talkedAbout = useMemo(() => {
+    const counts = new Map();
+    const add = (item) =>
+      tagsFor(item).forEach((t) => counts.set(t.id, { tag: t, n: (counts.get(t.id)?.n || 0) + 1 }));
+    posts.forEach((post) => {
+      add(post);
+      (comments[post.id] || []).forEach(add);
+    });
+    return [...counts.values()].sort((a, b) => b.n - a.n).slice(0, 6);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posts, comments, products]);
+
+  const sharePost = async (post) => {
+    const url = `${window.location.origin}/chat?post=${post.id}`;
+    // Phones: the native share sheet. Computers: copy the link.
+    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+      try {
+        await navigator.share({ title: "Rater Joe's chat", text: (post.text || "").slice(0, 120), url });
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      notify("Link to this post copied.");
+    } catch {
+      window.prompt("Copy this link:", url);
+    }
+  };
+
+  const filterByProduct = (name) => {
+    setSearch(name);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Close the post box when clicking elsewhere, if nothing has been written yet
+  const composerEmpty = !newPostText.trim() && newPostImages.every((f) => !f) && taggedProducts.length === 0;
+  useEffect(() => {
+    if (!composerOpen || !composerEmpty) return;
+    const onDown = (e) => {
+      if (composerRef.current && !composerRef.current.contains(e.target)) {
+        setComposerOpen(false);
+        setShowPostTagger(false);
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [composerOpen, composerEmpty]);
+
+  const previewUrls = useMemo(
+    () => newPostImages.map((f) => (f ? URL.createObjectURL(f) : null)),
+    [newPostImages]
+  );
+  useEffect(() => () => previewUrls.forEach((u) => u && URL.revokeObjectURL(u)), [previewUrls]);
+
   const openLightbox = (images, index) => {
     setLightboxImages(images.map((src) => ({ src })));
     setLightboxIndex(index);
@@ -562,432 +681,603 @@ export default function ChatBoard() {
         {/* The banner artwork already says "Chat Board" */}
         <h1 className="sr-only">Chat Board</h1>
       </section>
-      <main className="flex-grow w-full max-w-2xl mx-auto px-4 pt-4 sm:pt-6 pb-6">
-        <p className="text-center text-ink-muted text-sm sm:text-base mb-5">
-          Share finds, ask questions and swap tips with other Trader Joe's fans.
-        </p>
 
-        {/* Composer */}
-        {user ? (
-          <form ref={composerRef} onSubmit={handleNewPost} className="card p-3 sm:p-4 mb-5">
-            <div className="flex gap-3">
-              <Avatar name={myName || user.email} />
-              <div className="flex-1 min-w-0">
-                <MentionInput
-                  as="textarea"
-                  value={newPostText}
-                  onChange={setNewPostText}
-                  tags={taggedProducts}
-                  onTag={(p) => setTaggedProducts((prev) => addTag(prev, p))}
-                  onFocus={() => setComposerOpen(true)}
-                  placeholder="Share a find or ask a question…"
-                  rows={composerOpen ? 3 : 1}
-                  className="w-full resize-none bg-transparent border-0 p-0 pt-2 text-[15px] placeholder:text-ink-faint focus:outline-none focus:ring-0"
-                  spellCheck
-                />
-              </div>
-            </div>
+      <div className="flex-grow w-full max-w-5xl mx-auto px-4 pt-4 sm:pt-6 pb-8 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8 lg:items-start">
+        <main className="w-full max-w-2xl mx-auto lg:mx-0 lg:max-w-none min-w-0">
+          <p className="text-center lg:text-left text-ink-muted text-sm sm:text-base mb-4 sm:mb-5">
+            Share finds, ask questions and swap tips with other Trader Joe's fans.
+          </p>
 
-            {composerOpen && (
-              <div className="mt-3 space-y-3 animate-fade-in">
-                <TagChips products={taggedProducts} onRemove={removeProductTag} />
-
-                {showPostTagger && (
-                  <ProductTagPicker
-                    products={products}
-                    excludeIds={taggedProducts.map((p) => p.id)}
-                    value={productSearch}
-                    onChange={setProductSearch}
-                    onPick={addProductTag}
-                    onClose={() => {
-                      setShowPostTagger(false);
-                      setProductSearch("");
+          {/* Composer */}
+          {user ? (
+            <form
+              ref={composerRef}
+              onSubmit={handleNewPost}
+              className={`card p-3 sm:p-4 mb-4 transition ${composerOpen ? "ring-4 ring-brand-100 border-brand-200" : ""}`}
+            >
+              <div className="flex gap-3">
+                <Avatar name={myName || user.email} />
+                <div className="flex-1 min-w-0">
+                  <MentionInput
+                    as="textarea"
+                    value={newPostText}
+                    onChange={setNewPostText}
+                    tags={taggedProducts}
+                    onTag={(p) => setTaggedProducts((prev) => addTag(prev, p))}
+                    onFocus={() => setComposerOpen(true)}
+                    onKeyDown={(e) => {
+                      // Ctrl/Cmd+Enter posts; Escape on an empty box closes it
+                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                        e.preventDefault();
+                        if (canPost && !posting) handleNewPost(e);
+                      } else if (e.key === "Escape" && composerEmpty) {
+                        e.currentTarget.blur();
+                        setComposerOpen(false);
+                      }
                     }}
-                    autoFocus
+                    placeholder={composerOpen ? "What did you find? Type a product name to tag it…" : "Post a find or question…"}
+                    rows={composerOpen ? 3 : 1}
+                    className="w-full resize-none bg-transparent border-0 p-0 pt-2 text-[15px] placeholder:text-ink-faint focus:outline-none focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+                    spellCheck
                   />
-                )}
-
-                {pendingImages.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {newPostImages.map(
-                      (file, index) =>
-                        file && (
-                          <div key={index} className="relative">
-                            <img
-                              src={URL.createObjectURL(file)}
-                              alt={`Photo ${index + 1}`}
-                              className="w-20 h-20 object-cover rounded-xl border border-cream-200"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleRemovePostImage(index)}
-                              className="absolute -top-2 -right-2 bg-ink text-white rounded-full w-6 h-6 flex items-center justify-center shadow"
-                              aria-label="Remove photo"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )
-                    )}
-                  </div>
-                )}
-
-                <div className="flex items-center gap-1 pt-2 border-t border-cream-100">
+                </div>
+                {!composerOpen && (
                   <button
                     type="button"
-                    onClick={() => setShowPostTagger((s) => !s)}
-                    className={`btn-ghost btn-sm h-9 ${showPostTagger ? "bg-brand-50" : ""}`}
+                    onClick={() => {
+                      setComposerOpen(true);
+                      composerRef.current?.querySelector("input[type=file]")?.click();
+                    }}
+                    className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-ink-muted hover:text-brand-800 hover:bg-cream-100"
+                    aria-label="Add a photo"
+                    title="Add a photo"
                   >
-                    <Tag className="w-4 h-4" /> Tag product
+                    <ImagePlus className="w-5 h-5" />
                   </button>
-                  <label className="btn-ghost btn-sm h-9 cursor-pointer" title="Add a photo, or paste one (Ctrl+V)">
-                    <ImagePlus className="w-4 h-4" /> Photo
-                    <input
-                      type="file"
-                      accept={IMAGE_ACCEPT}
-                      className="sr-only"
-                      onChange={async (e) => {
-                        const picked = e.target.files[0];
-                        e.target.value = "";
-                        const file = await toBrowserImage(picked);
-                        if (file) handlePostImageChange(newPostImages.length - 1, file);
+                )}
+              </div>
+
+              {/* Kept mounted (hidden) so both photo buttons can open it */}
+              <input
+                type="file"
+                accept={IMAGE_ACCEPT}
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={async (e) => {
+                  const picked = e.target.files[0];
+                  e.target.value = "";
+                  const file = await toBrowserImage(picked);
+                  if (file) {
+                    setComposerOpen(true);
+                    setNewPostImages((prev) => [...prev.filter(Boolean), file, null]);
+                  }
+                }}
+              />
+
+              {composerOpen && (
+                <div className="mt-3 space-y-3 animate-fade-in">
+                  <TagChips products={taggedProducts} onRemove={removeProductTag} />
+
+                  {showPostTagger && (
+                    <ProductTagPicker
+                      products={products}
+                      excludeIds={taggedProducts.map((p) => p.id)}
+                      value={productSearch}
+                      onChange={setProductSearch}
+                      onPick={addProductTag}
+                      onClose={() => {
+                        setShowPostTagger(false);
+                        setProductSearch("");
                       }}
+                      autoFocus
                     />
-                  </label>
-                  <button type="submit" disabled={!canPost || posting} className="btn-primary h-9 ml-auto px-5">
-                    {posting ? "Posting…" : "Post"}
-                  </button>
+                  )}
+
+                  {pendingImages.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {newPostImages.map(
+                        (file, index) =>
+                          file && (
+                            <div key={previewUrls[index]} className="relative">
+                              <img
+                                src={previewUrls[index]}
+                                alt={`Photo ${index + 1}`}
+                                className="w-20 h-20 object-cover rounded-xl border border-cream-200"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleRemovePostImage(index)}
+                                className="absolute -top-2 -right-2 bg-ink text-white rounded-full w-6 h-6 flex items-center justify-center shadow"
+                                aria-label="Remove photo"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-1 pt-2 border-t border-cream-100">
+                    <button
+                      type="button"
+                      onClick={() => setShowPostTagger((s) => !s)}
+                      className={`btn-ghost btn-sm h-9 ${showPostTagger ? "bg-brand-50" : ""}`}
+                    >
+                      <Tag className="w-4 h-4" /> <span className="hidden min-[360px]:inline">Tag product</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => composerRef.current?.querySelector("input[type=file]")?.click()}
+                      className="btn-ghost btn-sm h-9"
+                      title="Add a photo, or paste one (Ctrl+V)"
+                    >
+                      <ImagePlus className="w-4 h-4" /> Photo
+                    </button>
+                    <span className="hidden md:inline text-xs text-ink-faint ml-1">Ctrl+Enter to post</span>
+                    <button type="submit" disabled={!canPost || posting} className="btn-primary h-9 ml-auto px-5">
+                      {posting ? "Posting…" : "Post"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </form>
+          ) : (
+            <div className="card p-4 mb-4 flex items-center justify-between gap-3">
+              <span className="text-sm text-ink-muted">Join the conversation: post, comment and like.</span>
+              <Link to="/login" className="btn-primary h-9 shrink-0">Log in</Link>
+            </div>
+          )}
+
+          {/* Search + sort */}
+          {!loading && !loadError && posts.length > 0 && (
+            <div className="mb-4">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => e.key === "Escape" && setSearch("")}
+                    placeholder="Search the chat"
+                    aria-label="Search the chat"
+                    className="w-full h-10 rounded-full bg-white border border-cream-200 pl-10 pr-10 text-[15px] placeholder:text-ink-faint focus:outline-none focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition [&::-webkit-search-cancel-button]:hidden"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch("")}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-ink-faint hover:text-ink hover:bg-cream-100"
+                      aria-label="Clear search"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+                <div className="inline-flex self-start sm:self-auto p-1 rounded-full bg-cream-100 shrink-0" role="tablist" aria-label="Sort posts">
+                  {SORTS.map((o) => (
+                    <button
+                      key={o.id}
+                      role="tab"
+                      aria-selected={sort === o.id}
+                      onClick={() => {
+                        setSort(o.id);
+                        setVisibleCount(PAGE_SIZE);
+                      }}
+                      className={`h-8 px-3.5 rounded-full text-sm font-semibold transition ${
+                        sort === o.id ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
                 </div>
               </div>
-            )}
-          </form>
-        ) : (
-          <div className="card p-4 mb-5 flex items-center justify-between gap-3">
-            <span className="text-sm text-ink-muted">Join the conversation.</span>
-            <Link to="/login" className="btn-primary h-9">Log in to post</Link>
-          </div>
-        )}
+              {searching && (
+                <p className="text-sm text-ink-muted mt-2 px-1" role="status">
+                  {results.length === 0
+                    ? "No conversations match your search."
+                    : `${results.length} ${results.length === 1 ? "conversation matches" : "conversations match"}.`}
+                </p>
+              )}
+            </div>
+          )}
 
-        {/* Search */}
-        {!loading && !loadError && posts.length > 0 && (
-          <div className="mb-4">
-            <div className="relative">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setSearch("")}
-                placeholder="Search the chat"
-                aria-label="Search the chat"
-                className="w-full h-10 rounded-full bg-white border border-cream-200 pl-10 pr-10 text-[15px] placeholder:text-ink-faint focus:outline-none focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition [&::-webkit-search-cancel-button]:hidden"
-              />
-              {search && (
+          {/* Feed */}
+          {loading ? (
+            <div className="space-y-3 sm:space-y-4">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="card p-4 space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-cream-100 animate-pulse" />
+                    <div className="h-3.5 w-32 rounded bg-cream-200 animate-pulse" />
+                  </div>
+                  <div className="h-3.5 w-full rounded bg-cream-100 animate-pulse" />
+                  <div className="h-3.5 w-2/3 rounded bg-cream-100 animate-pulse" />
+                </div>
+              ))}
+            </div>
+          ) : loadError ? (
+            <div className="card p-8 text-center">
+              <EmptyIcon icon={MessageCircle} />
+              <p className="text-ink-muted">Couldn't load posts right now. Please refresh to try again.</p>
+            </div>
+          ) : posts.length === 0 ? (
+            <div className="card p-8 text-center">
+              <EmptyIcon icon={MessageCircle} />
+              <p className="text-ink-muted">No posts yet. Start the conversation!</p>
+            </div>
+          ) : (
+            <div className="space-y-3 sm:space-y-4">
+              {shown.map(({ post, matchedComments }) => {
+                const postComments = comments[post.id] || [];
+                const expanded = !!expandedPosts[post.id];
+                // While searching, collapsed posts show the comments that match
+                const shownComments = expanded
+                  ? postComments
+                  : matchedComments.length
+                  ? matchedComments
+                  : postComments.slice(-1);
+                const postLikes = likes[post.id] || [];
+                const liked = !!user && postLikes.includes(user.uid);
+                const likerNames = postLikes.map((uid) => likerName(uid, likerNicknames));
+                // Early posts (Apr 2025) stored a single photo in "image"; later ones use "images"
+                const images = post.images?.length ? post.images : post.image ? [post.image] : [];
+                const canDelete = !!user && (isAdmin || user.uid === post.userId);
+                const postTags = tagsFor(post);
+
+                return (
+                  <article
+                    key={post.id}
+                    ref={(el) => (postRefs.current[post.id] = el)}
+                    className={`card p-4 scroll-mt-24 transition ${
+                      highlightedPostId === post.id ? "ring-2 ring-brand-500 animate-pulse-once" : ""
+                    }`}
+                  >
+                    {/* Author */}
+                    <header className="flex items-center gap-2.5">
+                      <Avatar name={nameFor(post)} />
+                      <div className="min-w-0 flex-1 flex items-baseline gap-1.5">
+                        <span className="font-semibold text-[15px] truncate">{nameFor(post)}</span>
+                        <span className="text-xs text-ink-faint shrink-0" title={fullDate(post.createdAt)}>
+                          · {formatTimestamp(post.createdAt)}
+                        </span>
+                      </div>
+                      {canDelete && (
+                        <button
+                          onClick={() => deletePost(post.id, images)}
+                          className="w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-ink-faint hover:text-red-700 hover:bg-red-50"
+                          aria-label="Delete post"
+                          title="Delete post"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </header>
+
+                    {/* Body */}
+                    {post.text && (
+                      <p className="mt-2.5 text-[15px] leading-relaxed whitespace-pre-line break-words">
+                        <ProductMentionText text={post.text} tags={postTags} highlight={terms} />
+                      </p>
+                    )}
+
+                    {images.length === 1 && (
+                      <button
+                        type="button"
+                        onClick={() => openLightbox(images, 0)}
+                        className="mt-3 block w-full overflow-hidden rounded-xl bg-cream-100"
+                      >
+                        <img src={images[0]} alt="Post photo" loading="lazy" className="w-full max-h-[360px] sm:max-h-[440px] object-cover" />
+                      </button>
+                    )}
+                    {images.length > 1 && (
+                      <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl overflow-hidden">
+                        {images.slice(0, 4).map((url, index) => (
+                          <button
+                            key={index}
+                            type="button"
+                            onClick={() => openLightbox(images, index)}
+                            className="relative aspect-square bg-cream-100"
+                          >
+                            <img src={url} alt={`Post photo ${index + 1}`} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+                            {index === 3 && images.length > 4 && (
+                              <span className="absolute inset-0 bg-black/50 text-white text-lg font-semibold flex items-center justify-center">
+                                +{images.length - 4}
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Tagged products, as small cards linking to them */}
+                    {postTags.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {postTags.map((t) => {
+                          const thumb = productById[t.id]?.thumb;
+                          return (
+                            <Link
+                              key={t.id}
+                              to={`/products/${t.id}`}
+                              className="inline-flex items-center gap-2 h-10 max-w-full pl-1 pr-2.5 rounded-full border border-cream-200 bg-cream hover:border-brand-200 hover:bg-white transition text-sm font-medium"
+                            >
+                              {thumb ? (
+                                <img src={thumb} alt="" loading="lazy" className="w-8 h-8 rounded-full object-cover bg-cream-100 shrink-0" />
+                              ) : (
+                                <span className="w-8 h-8 rounded-full bg-cream-100 text-ink-faint flex items-center justify-center shrink-0">
+                                  <ShoppingBasket className="w-4 h-4" />
+                                </span>
+                              )}
+                              <span className="truncate">{t.name}</span>
+                              <ChevronRight className="w-4 h-4 text-ink-faint shrink-0" />
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Actions */}
+                    <div className="mt-2 flex items-center gap-0.5 -ml-2">
+                      <button
+                        onClick={() => (user ? toggleLike(post.id) : navigate("/login"))}
+                        title={likerNames.join(", ") || (user ? "Like" : "Log in to like")}
+                        className={`btn btn-sm h-9 px-2.5 ${liked ? "text-brand-700" : "text-ink-muted"} hover:bg-cream-100`}
+                        aria-pressed={liked}
+                      >
+                        <Heart className={`w-[18px] h-[18px] transition-transform active:scale-125 ${liked ? "fill-brand-600 text-brand-600" : ""}`} />
+                        {postLikes.length > 0 && postLikes.length}
+                        <span className="sr-only">likes</span>
+                      </button>
+                      <button
+                        onClick={() =>
+                          expanded
+                            ? setExpandedPosts((p) => ({ ...p, [post.id]: false }))
+                            : openComments(setExpandedPosts, post.id, !!user)
+                        }
+                        className={`btn btn-sm h-9 px-2.5 hover:bg-cream-100 ${expanded ? "text-brand-700" : "text-ink-muted"}`}
+                        aria-expanded={expanded}
+                      >
+                        <MessageCircle className="w-[18px] h-[18px]" />
+                        {postComments.length > 0 ? postComments.length : <span className="text-sm">Comment</span>}
+                        <span className="sr-only">comments</span>
+                      </button>
+                      <button
+                        onClick={() => sharePost(post)}
+                        className="btn btn-sm h-9 px-2.5 text-ink-muted hover:bg-cream-100"
+                        aria-label="Share this post"
+                        title="Share this post"
+                      >
+                        <Share2 className="w-[17px] h-[17px]" />
+                      </button>
+                      {likerNames.length > 0 && (
+                        <span className="ml-auto pl-2 min-w-0 truncate text-xs text-ink-faint" title={likerNames.join(", ")}>
+                          {likedByText(likerNames)}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Comments */}
+                    {postComments.length > 0 && (
+                      <div className="mt-2 pt-3 border-t border-cream-100 space-y-3">
+                        {!expanded && shownComments.length < postComments.length && (
+                          <button
+                            onClick={() => openComments(setExpandedPosts, post.id, false)}
+                            className="text-sm font-semibold text-ink-muted hover:text-ink"
+                          >
+                            View all {postComments.length} comments
+                          </button>
+                        )}
+
+                        {shownComments.map((comment) => {
+                          const key = `${post.id}-${comment.id}`;
+                          const cLikes = commentLikes[key] || [];
+                          const cLiked = !!user && cLikes.includes(user.uid);
+                          const cNames = cLikes.map((uid) => likerName(uid, commentLikerNicknames));
+                          return (
+                            <div key={comment.id} className="flex gap-2.5">
+                              <Avatar name={nameFor(comment)} size="w-8 h-8 text-xs" />
+                              <div className="min-w-0 flex-1">
+                                <div className="inline-block max-w-full rounded-2xl bg-cream-100 px-3 py-2">
+                                  <div className="text-[13px] font-semibold">{nameFor(comment)}</div>
+                                  {comment.text && (
+                                    <p className="text-[14px] leading-snug whitespace-pre-line break-words">
+                                      <ProductMentionText text={comment.text} tags={tagsFor(comment)} highlight={terms} />
+                                    </p>
+                                  )}
+                                </div>
+                                {comment.image && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openLightbox([comment.image], 0)}
+                                    className="block mt-1.5"
+                                  >
+                                    <img src={comment.image} alt="Comment photo" loading="lazy" className="w-40 h-auto rounded-xl" />
+                                  </button>
+                                )}
+                                <div className="flex items-center gap-3 mt-1 pl-3 text-xs text-ink-faint">
+                                  <span title={fullDate(comment.createdAt)}>{formatTimestamp(comment.createdAt)}</span>
+                                  <button
+                                    onClick={() => (user ? toggleCommentLike(post.id, comment.id) : navigate("/login"))}
+                                    title={cNames.join(", ") || (user ? "Like" : "Log in to like")}
+                                    className={`inline-flex items-center gap-1 font-semibold ${
+                                      cLiked ? "text-brand-700" : "hover:text-ink"
+                                    }`}
+                                  >
+                                    <Heart className={`w-3.5 h-3.5 ${cLiked ? "fill-brand-600 text-brand-600" : ""}`} />
+                                    {cLikes.length > 0 ? cLikes.length : "Like"}
+                                  </button>
+                                  {user && (
+                                    <button
+                                      onClick={() => openComments(setExpandedPosts, post.id, true)}
+                                      className="font-semibold hover:text-ink"
+                                    >
+                                      Reply
+                                    </button>
+                                  )}
+                                  {!!user && (isAdmin || user.uid === comment.userId) && (
+                                    <button
+                                      onClick={() => deleteComment(post.id, comment.id, comment.image)}
+                                      className="font-semibold hover:text-red-700"
+                                    >
+                                      Delete
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        {expanded && postComments.length > 1 && (
+                          <button
+                            onClick={() => setExpandedPosts((p) => ({ ...p, [post.id]: false }))}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-ink-faint hover:text-ink"
+                          >
+                            <ChevronDown className="w-3.5 h-3.5 rotate-180" /> Show fewer
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Comment composer */}
+                    {expanded && !user && (
+                      <p className="mt-3 text-sm text-ink-muted">
+                        <Link to="/login" className="font-semibold text-brand-800 hover:underline">Log in</Link> to comment.
+                      </p>
+                    )}
+                    {user && expanded ? (
+                      <div className="mt-3 space-y-2">
+                        <TagChips
+                          products={commentTaggedProducts[post.id] || []}
+                          onRemove={(pid) => removeCommentProductTag(post.id, pid)}
+                        />
+                        {commentTaggerOpen[post.id] && (
+                          <ProductTagPicker
+                            products={products}
+                            excludeIds={(commentTaggedProducts[post.id] || []).map((p) => p.id)}
+                            value={commentProductSearch[post.id] || ""}
+                            onChange={(v) => setCommentProductSearch((prev) => ({ ...prev, [post.id]: v }))}
+                            onPick={(product) => addCommentProductTag(post.id, product)}
+                            onClose={() => {
+                              setCommentTaggerOpen((prev) => ({ ...prev, [post.id]: false }));
+                              setCommentProductSearch((prev) => ({ ...prev, [post.id]: "" }));
+                            }}
+                            autoFocus
+                          />
+                        )}
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            handleNewComment(post.id);
+                          }}
+                          className="flex items-center gap-2"
+                        >
+                          <Avatar name={myName || user.email} size="w-8 h-8 text-xs" />
+                          <div className="relative flex-1 min-w-0">
+                            <MentionInput
+                              id={`comment-input-${post.id}`}
+                              type="text"
+                              placeholder="Write a comment…"
+                              value={commentInputs[post.id] || ""}
+                              onChange={(v) => setCommentInputs((prev) => ({ ...prev, [post.id]: v }))}
+                              tags={commentTaggedProducts[post.id] || []}
+                              onTag={(p) =>
+                                setCommentTaggedProducts((prev) => ({ ...prev, [post.id]: addTag(prev[post.id] || [], p) }))
+                              }
+                              className="w-full h-10 rounded-full bg-cream-100 border border-transparent pl-4 pr-20 text-[15px] placeholder:text-ink-faint focus:outline-none focus:bg-white focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition"
+                            />
+                            <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCommentTaggerOpen((prev) => ({ ...prev, [post.id]: !prev[post.id] }))
+                                }
+                                className="w-8 h-8 rounded-full flex items-center justify-center text-ink-faint hover:text-brand-800 hover:bg-white"
+                                aria-label="Tag a product"
+                                title="Tag a product"
+                              >
+                                <Tag className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={!(commentInputs[post.id] || "").trim()}
+                                className="w-8 h-8 rounded-full flex items-center justify-center text-brand-800 hover:bg-white disabled:text-ink-faint/50"
+                                aria-label="Send comment"
+                              >
+                                <Send className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        </form>
+                      </div>
+                    ) : null}
+                  </article>
+                );
+              })}
+
+              {!searching && sorted.length > shown.length && (
                 <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-ink-faint hover:text-ink hover:bg-cream-100"
-                  aria-label="Clear search"
+                  onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+                  className="btn-secondary w-full h-11"
                 >
-                  <X className="w-4 h-4" />
+                  Show more posts
                 </button>
               )}
             </div>
-            {searching && (
-              <p className="text-sm text-ink-muted mt-2 px-1" role="status">
-                {results.length === 0
-                  ? "No conversations match your search."
-                  : `${results.length} ${results.length === 1 ? "conversation matches" : "conversations match"}.`}
-              </p>
-            )}
-          </div>
-        )}
+          )}
+        </main>
 
-        {/* Feed */}
-        {loading ? (
-          <div className="space-y-4">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="card p-4 space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-cream-100 animate-pulse" />
-                  <div className="h-3.5 w-32 rounded bg-cream-200 animate-pulse" />
-                </div>
-                <div className="h-3.5 w-full rounded bg-cream-100 animate-pulse" />
-                <div className="h-3.5 w-2/3 rounded bg-cream-100 animate-pulse" />
-              </div>
-            ))}
-          </div>
-        ) : loadError ? (
-          <div className="card p-8 text-center">
-            <EmptyIcon icon={MessageCircle} />
-            <p className="text-ink-muted">Couldn't load posts right now. Please refresh to try again.</p>
-          </div>
-        ) : posts.length === 0 ? (
-          <div className="card p-8 text-center">
-            <EmptyIcon icon={MessageCircle} />
-            <p className="text-ink-muted">No posts yet. Start the conversation!</p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {results.map(({ post, matchedComments }) => {
-              const postComments = comments[post.id] || [];
-              const expanded = !!expandedPosts[post.id];
-              // While searching, collapsed posts show the comments that match
-              const shownComments = expanded
-                ? postComments
-                : matchedComments.length
-                ? matchedComments
-                : postComments.slice(-1);
-              const postLikes = likes[post.id] || [];
-              const liked = !!user && postLikes.includes(user.uid);
-              const likerNames = postLikes.map((uid) => likerName(uid, likerNicknames));
-              // Early posts (Apr 2025) stored a single photo in "image"; later ones use "images"
-              const images = post.images?.length ? post.images : post.image ? [post.image] : [];
-              const canDelete = !!user && (isAdmin || user.uid === post.userId);
-
-              return (
-                <article
-                  key={post.id}
-                  ref={(el) => (postRefs.current[post.id] = el)}
-                  className={`card p-4 transition ${
-                    highlightedPostId === post.id ? "ring-2 ring-brand-500 animate-pulse-once" : ""
-                  }`}
-                >
-                  {/* Author */}
-                  <header className="flex items-center gap-3">
-                    <Avatar name={nameFor(post)} />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-[15px] truncate">{nameFor(post)}</div>
-                      <div className="text-xs text-ink-faint">{formatTimestamp(post.createdAt)}</div>
-                    </div>
-                    {canDelete && (
+        {/* Desktop sidebar */}
+        <aside className="hidden lg:block sticky top-20 space-y-4">
+          {talkedAbout.length > 0 && (
+            <div className="card p-4">
+              <h2 className="font-display text-lg font-semibold">Most talked about</h2>
+              <p className="text-xs text-ink-faint mt-0.5 mb-2">Click one to see its conversations.</p>
+              <ul className="-mx-2">
+                {talkedAbout.map(({ tag, n }) => {
+                  const thumb = productById[tag.id]?.thumb;
+                  return (
+                    <li key={tag.id}>
                       <button
-                        onClick={() => deletePost(post.id, images)}
-                        className="w-9 h-9 rounded-full flex items-center justify-center text-ink-faint hover:text-red-700 hover:bg-red-50"
-                        aria-label="Delete post"
-                        title="Delete post"
+                        onClick={() => filterByProduct(tag.name)}
+                        className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl text-left hover:bg-cream-100 transition"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        {thumb ? (
+                          <img src={thumb} alt="" loading="lazy" className="w-9 h-9 rounded-lg object-cover bg-cream-100 shrink-0" />
+                        ) : (
+                          <span className="w-9 h-9 rounded-lg bg-cream-100 text-ink-faint flex items-center justify-center shrink-0">
+                            <ShoppingBasket className="w-4 h-4" />
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium truncate">{tag.name}</span>
+                          <span className="block text-xs text-ink-faint">
+                            {n} mention{n === 1 ? "" : "s"}
+                          </span>
+                        </span>
                       </button>
-                    )}
-                  </header>
-
-                  {/* Body */}
-                  {post.text && (
-                    <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line break-words">
-                      <ProductMentionText text={post.text} tags={tagsFor(post)} highlight={terms} />
-                    </p>
-                  )}
-
-                  {images.length === 1 && (
-                    <button
-                      type="button"
-                      onClick={() => openLightbox(images, 0)}
-                      className="mt-3 block w-full overflow-hidden rounded-xl bg-cream-100"
-                    >
-                      <img src={images[0]} alt="Post photo" loading="lazy" className="w-full max-h-[420px] object-cover" />
-                    </button>
-                  )}
-                  {images.length > 1 && (
-                    <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl overflow-hidden">
-                      {images.slice(0, 4).map((url, index) => (
-                        <button
-                          key={index}
-                          type="button"
-                          onClick={() => openLightbox(images, index)}
-                          className="relative aspect-square bg-cream-100"
-                        >
-                          <img src={url} alt={`Post photo ${index + 1}`} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
-                          {index === 3 && images.length > 4 && (
-                            <span className="absolute inset-0 bg-black/50 text-white text-lg font-semibold flex items-center justify-center">
-                              +{images.length - 4}
-                            </span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Actions */}
-                  <div className="mt-3 flex items-center gap-1 -ml-2">
-                    <button
-                      onClick={() => (user ? toggleLike(post.id) : null)}
-                      disabled={!user}
-                      title={likerNames.join(", ") || (user ? "Like" : "Log in to like")}
-                      className={`btn btn-sm h-9 px-3 ${liked ? "text-brand-700" : "text-ink-muted"} hover:bg-cream-100 disabled:opacity-100 disabled:pointer-events-auto disabled:cursor-default`}
-                      aria-pressed={liked}
-                    >
-                      <Heart className={`w-[18px] h-[18px] ${liked ? "fill-brand-600 text-brand-600" : ""}`} />
-                      {postLikes.length > 0 && postLikes.length}
-                      <span className="sr-only">likes</span>
-                    </button>
-                    <button
-                      onClick={() =>
-                        expanded
-                          ? setExpandedPosts((p) => ({ ...p, [post.id]: false }))
-                          : openComments(setExpandedPosts, post.id, !!user)
-                      }
-                      className={`btn btn-sm h-9 px-3 hover:bg-cream-100 ${expanded ? "text-brand-700" : "text-ink-muted"}`}
-                      aria-expanded={expanded}
-                    >
-                      <MessageCircle className="w-[18px] h-[18px]" />
-                      {postComments.length > 0 ? postComments.length : user ? <span className="text-sm">Comment</span> : null}
-                      <span className="sr-only">comments</span>
-                    </button>
-                  </div>
-                  {likerNames.length > 0 && (
-                    <p className="text-xs text-ink-faint mt-0.5">{likedByText(likerNames)}</p>
-                  )}
-
-                  {/* Comments */}
-                  {postComments.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-cream-100 space-y-3">
-                      {!expanded && shownComments.length < postComments.length && (
-                        <button
-                          onClick={() => openComments(setExpandedPosts, post.id, false)}
-                          className="text-sm font-semibold text-ink-muted hover:text-ink"
-                        >
-                          View all {postComments.length} comments
-                        </button>
-                      )}
-
-                      {shownComments.map((comment) => {
-                        const key = `${post.id}-${comment.id}`;
-                        const cLikes = commentLikes[key] || [];
-                        const cLiked = !!user && cLikes.includes(user.uid);
-                        const cNames = cLikes.map((uid) => likerName(uid, commentLikerNicknames));
-                        return (
-                          <div key={comment.id} className="flex gap-2.5">
-                            <Avatar name={nameFor(comment)} size="w-8 h-8 text-xs" />
-                            <div className="min-w-0 flex-1">
-                              <div className="inline-block max-w-full rounded-2xl bg-cream-100 px-3 py-2">
-                                <div className="text-[13px] font-semibold">{nameFor(comment)}</div>
-                                {comment.text && (
-                                  <p className="text-[14px] leading-snug whitespace-pre-line break-words">
-                                    <ProductMentionText text={comment.text} tags={tagsFor(comment)} highlight={terms} />
-                                  </p>
-                                )}
-                              </div>
-                              {comment.image && (
-                                <button
-                                  type="button"
-                                  onClick={() => openLightbox([comment.image], 0)}
-                                  className="block mt-1.5"
-                                >
-                                  <img src={comment.image} alt="Comment photo" loading="lazy" className="w-40 h-auto rounded-xl" />
-                                </button>
-                              )}
-                              <div className="flex items-center gap-3 mt-1 pl-3 text-xs text-ink-faint">
-                                <span>{formatTimestamp(comment.createdAt)}</span>
-                                <button
-                                  onClick={() => toggleCommentLike(post.id, comment.id)}
-                                  disabled={!user}
-                                  title={cNames.join(", ") || undefined}
-                                  className={`inline-flex items-center gap-1 font-semibold disabled:cursor-default ${
-                                    cLiked ? "text-brand-700" : "hover:text-ink"
-                                  }`}
-                                >
-                                  <Heart className={`w-3.5 h-3.5 ${cLiked ? "fill-brand-600 text-brand-600" : ""}`} />
-                                  {cLikes.length > 0 ? cLikes.length : "Like"}
-                                </button>
-                                {!!user && (isAdmin || user.uid === comment.userId) && (
-                                  <button
-                                    onClick={() => deleteComment(post.id, comment.id, comment.image)}
-                                    className="font-semibold hover:text-red-700"
-                                  >
-                                    Delete
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-
-                      {expanded && postComments.length > 1 && (
-                        <button
-                          onClick={() => setExpandedPosts((p) => ({ ...p, [post.id]: false }))}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-ink-faint hover:text-ink"
-                        >
-                          <ChevronDown className="w-3.5 h-3.5 rotate-180" /> Show fewer
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Comment composer */}
-                  {user && expanded ? (
-                    <div className="mt-3 space-y-2">
-                      <TagChips
-                        products={commentTaggedProducts[post.id] || []}
-                        onRemove={(pid) => removeCommentProductTag(post.id, pid)}
-                      />
-                      {commentTaggerOpen[post.id] && (
-                        <ProductTagPicker
-                          products={products}
-                          excludeIds={(commentTaggedProducts[post.id] || []).map((p) => p.id)}
-                          value={commentProductSearch[post.id] || ""}
-                          onChange={(v) => setCommentProductSearch((prev) => ({ ...prev, [post.id]: v }))}
-                          onPick={(product) => addCommentProductTag(post.id, product)}
-                          onClose={() => {
-                            setCommentTaggerOpen((prev) => ({ ...prev, [post.id]: false }));
-                            setCommentProductSearch((prev) => ({ ...prev, [post.id]: "" }));
-                          }}
-                          autoFocus
-                        />
-                      )}
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          handleNewComment(post.id);
-                        }}
-                        className="flex items-center gap-2"
-                      >
-                        <Avatar name={myName || user.email} size="w-8 h-8 text-xs" />
-                        <div className="relative flex-1">
-                          <MentionInput
-                            id={`comment-input-${post.id}`}
-                            type="text"
-                            placeholder="Write a comment…"
-                            value={commentInputs[post.id] || ""}
-                            onChange={(v) => setCommentInputs((prev) => ({ ...prev, [post.id]: v }))}
-                            tags={commentTaggedProducts[post.id] || []}
-                            onTag={(p) =>
-                              setCommentTaggedProducts((prev) => ({ ...prev, [post.id]: addTag(prev[post.id] || [], p) }))
-                            }
-                            className="w-full h-10 rounded-full bg-cream-100 border border-transparent pl-4 pr-20 text-[15px] placeholder:text-ink-faint focus:outline-none focus:bg-white focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition"
-                          />
-                          <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setCommentTaggerOpen((prev) => ({ ...prev, [post.id]: !prev[post.id] }))
-                              }
-                              className="w-8 h-8 rounded-full flex items-center justify-center text-ink-faint hover:text-brand-800 hover:bg-white"
-                              aria-label="Tag a product"
-                              title="Tag a product"
-                            >
-                              <Tag className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="submit"
-                              disabled={!(commentInputs[post.id] || "").trim()}
-                              className="w-8 h-8 rounded-full flex items-center justify-center text-brand-800 hover:bg-white disabled:text-ink-faint/50"
-                              aria-label="Send comment"
-                            >
-                              <Send className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      </form>
-                    </div>
-                  ) : null}
-                </article>
-              );
-            })}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+          <div className="card p-4 text-sm text-ink-muted">
+            <h2 className="flex items-center gap-1.5 font-semibold text-ink mb-2">
+              <Lightbulb className="w-4 h-4 text-amber-500" /> Tips
+            </h2>
+            <ul className="space-y-1.5 list-disc pl-4 marker:text-ink-faint">
+              <li>Type a product's name to tag it, so others can find your post from its page.</li>
+              <li>Paste a photo with Ctrl+V, or use the photo button.</li>
+              <li>Be kind, and keep it about Trader Joe's.</li>
+            </ul>
           </div>
-        )}
-      </main>
+        </aside>
+      </div>
+
       {lightboxOpen && (
         <Lightbox
           open={lightboxOpen}
