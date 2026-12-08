@@ -1,9 +1,11 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ShoppingBasket } from "lucide-react";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import categories from "./categories";
 import categoryAssets from "./categoryAssets"; // optional for images
+import { loadProducts } from "./productIndex";
 
 // Helper to slugify category names for URLs
 function slugifyCategory(category) {
@@ -14,6 +16,19 @@ function slugifyCategory(category) {
 }
 
 export default function AllCategoriesPage() {
+  // Product count per category (shared, cached product list)
+  const [counts, setCounts] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    loadProducts().then((list) => {
+      if (!alive) return;
+      const c = {};
+      list.forEach((p) => (c[p.category] = (c[p.category] || 0) + 1));
+      setCounts(c);
+    });
+    return () => { alive = false; };
+  }, []);
+
   return (
     <div className="page">
       <Navbar />
@@ -49,10 +64,15 @@ export default function AllCategoriesPage() {
                     <ShoppingBasket className="w-10 h-10" strokeWidth={1.5} />
                   </div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-                <h2 className="absolute left-3 right-3 bottom-2.5 sm:left-4 sm:bottom-3.5 text-white font-semibold text-[15px] sm:text-lg leading-tight drop-shadow">
-                  {category}
-                </h2>
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                <div className="absolute left-3 right-3 bottom-2.5 sm:left-4 sm:bottom-3.5 text-white drop-shadow">
+                  <h2 className="font-semibold text-[15px] sm:text-lg leading-tight">{category}</h2>
+                  {counts?.[category] > 0 && (
+                    <div className="text-xs sm:text-[13px] text-white/85 mt-0.5">
+                      {counts[category]} product{counts[category] === 1 ? "" : "s"}
+                    </div>
+                  )}
+                </div>
               </Link>
             );
           })}

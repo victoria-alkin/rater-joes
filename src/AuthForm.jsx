@@ -143,14 +143,21 @@ export default function AuthForm() {
                 onClick={logout}
                 className="btn-secondary text-brand-700"
               >
-                Log Out
+                Log out
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <h2 className="font-display text-2xl font-semibold text-center">
-                {mode === "login" ? "Log In" : mode === "signup" ? "Sign Up" : "Reset Password"}
+                {mode === "login" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password"}
               </h2>
+              <p className="-mt-2 text-sm text-ink-muted text-center">
+                {mode === "login"
+                  ? "Log in to review products, save favorites, and join the chat."
+                  : mode === "signup"
+                  ? "It's free. Rate products, share recipes, and save your favorites."
+                  : "We'll email you a link to set a new password."}
+              </p>
 
               {error && <p className="rounded-xl bg-red-50 border border-red-100 px-3 py-2 text-red-700 text-sm">{error}</p>}
               {success && <p className="rounded-xl bg-green-50 border border-green-100 px-3 py-2 text-green-800 text-sm">{success}</p>}
@@ -196,7 +203,7 @@ export default function AuthForm() {
               )}
 
               <button className="btn-primary w-full h-11">
-                {mode === "login" ? "Log In" : mode === "signup" ? "Create Account" : "Send Reset Email"}
+                {mode === "login" ? "Log in" : mode === "signup" ? "Create account" : "Send reset email"}
               </button>
 
               {mode === "login" && (
@@ -206,7 +213,7 @@ export default function AuthForm() {
                     className="font-semibold text-brand-800 hover:underline"
                     onClick={() => handleModeChange("reset")}
                   >
-                    Forgot Password?
+                    Forgot password?
                   </button>
                 </p>
               )}
@@ -220,7 +227,7 @@ export default function AuthForm() {
                       className="font-semibold text-brand-800 hover:underline"
                       onClick={() => handleModeChange("signup")}
                     >
-                      Sign Up
+                      Sign up
                     </button>
                   </>
                 ) : mode === "signup" ? (
@@ -231,7 +238,7 @@ export default function AuthForm() {
                       className="font-semibold text-brand-800 hover:underline"
                       onClick={() => handleModeChange("login")}
                     >
-                      Log In
+                      Log in
                     </button>
                   </>
                 ) : (
@@ -242,7 +249,7 @@ export default function AuthForm() {
                       className="font-semibold text-brand-800 hover:underline"
                       onClick={() => handleModeChange("login")}
                     >
-                      Log In
+                      Log in
                     </button>
                   </>
                 )}
@@ -255,7 +262,7 @@ export default function AuthForm() {
                     className="font-semibold text-brand-800 hover:underline"
                     onClick={() => handleModeChange("reset")}
                   >
-                    Forgot Password?
+                    Forgot password?
                   </button>
                 </p>
               )}

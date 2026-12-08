@@ -89,7 +89,7 @@ function ProductRow({ product, rank, eager, children }) {
     <li>
       <Link
         to={`/products/${product.id}`}
-        className="card p-3 flex items-center gap-3 sm:gap-4 active:scale-[0.99] transition sm:hover:shadow-lift"
+        className="card h-full p-3 flex items-center gap-3 sm:gap-4 active:scale-[0.99] transition sm:hover:shadow-lift"
       >
         <div className="relative shrink-0">
           <img
@@ -153,7 +153,7 @@ export default function TrendingPage() {
   return (
     <div className="page">
       <Navbar />
-      <main className="flex-grow container-page max-w-3xl py-6 sm:py-10">
+      <main className="flex-grow container-page max-w-3xl lg:max-w-6xl py-6 sm:py-10">
         <div className="flex items-center gap-3 mb-1">
           <span className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
             <Flame className="w-6 h-6" />
@@ -165,7 +165,7 @@ export default function TrendingPage() {
         </p>
 
         {loading ? (
-          <ul className="space-y-3">
+          <ul className="grid lg:grid-cols-2 gap-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <li key={i} className="card p-3 flex items-center gap-3">
                 <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-cream-100 animate-pulse" />
@@ -184,13 +184,13 @@ export default function TrendingPage() {
         ) : (
           <>
             {trending.length > 0 ? (
-              <ol className="space-y-3">
+              <ol className="grid lg:grid-cols-2 gap-3">
                 {trending.map((product, idx) => (
                   <ProductRow key={product.id} product={product} rank={idx} eager={idx < 4}>
                     {product.recentReviews > 0 && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">
                         <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                        {product.recentReviews} high review{product.recentReviews === 1 ? '' : 's'}
+                        {product.recentReviews} new 4+ star review{product.recentReviews === 1 ? '' : 's'}
                       </span>
                     )}
                     {product.recentRecipes > 0 && (
@@ -215,7 +215,7 @@ export default function TrendingPage() {
                   <h2 className="section-title">All-time favorites</h2>
                 </div>
                 <p className="text-sm text-ink-muted mb-4">The community's highest-rated products.</p>
-                <ul className="space-y-3">
+                <ul className="grid lg:grid-cols-2 gap-3">
                   {favorites.map((product, idx) => (
                     <ProductRow key={product.id} product={product} eager={trending.length + idx < 4}>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">

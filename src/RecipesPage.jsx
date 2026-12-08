@@ -190,19 +190,30 @@ export default function RecipesPage() {
                       )}
                       {recipe.productIds?.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 mt-3">
-                          {recipe.productIds.map((id) => {
+                          {/* At most 3 product chips (the filtered product first),
+                              so cards stay a similar height */}
+                          {[...recipe.productIds]
+                            .sort((a, b) => (b === productFilter) - (a === productFilter))
+                            .slice(0, 3)
+                            .map((id) => {
                             const product = products.find((p) => p.id === id);
                             return (
                               <Link
                                 key={id}
                                 to={`/products/${id}`}
                                 state={{ fromRecipe: `/recipes/${recipe.id}` }}
-                                className="relative z-30 pointer-events-auto text-xs font-medium px-2.5 py-1 rounded-full bg-cream-100 text-ink hover:bg-brand-50 hover:text-brand-800 transition"
+                                className="relative z-30 pointer-events-auto max-w-full truncate text-xs font-medium px-2.5 py-1 rounded-full bg-cream-100 text-ink hover:bg-brand-50 hover:text-brand-800 transition"
+                                title={product?.name}
                               >
                                 {product?.name || "View product"}
                               </Link>
                             );
                           })}
+                          {recipe.productIds.length > 3 && (
+                            <span className="text-xs font-medium px-1.5 py-1 text-ink-faint">
+                              +{recipe.productIds.length - 3} more
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>

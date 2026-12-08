@@ -165,6 +165,8 @@ export default function RecipeDetailPage() {
   }, [user, recipe, id]);
 
   const sections = useMemo(() => parseRecipeText(recipe?.steps), [recipe?.steps]);
+  const sideBySide =
+    sections.length === 2 && sections[0].kind !== "numbered" && sections[1].kind === "numbered";
 
   const handleSubmitComment = async (e) => {
     e.preventDefault();
@@ -506,11 +508,22 @@ export default function RecipeDetailPage() {
             </section>
           )}
 
-          {/* ───── Ingredients & steps ───── */}
+          {/* ───── Ingredients & steps ─────
+              The usual "ingredients list + numbered steps" recipe sits side by
+              side on wider screens, so both are visible while cooking. */}
           {sections.length > 0 && (
-            <div className="mt-6 space-y-4">
+            <div
+              className={`mt-6 ${
+                sideBySide
+                  ? "space-y-4 md:space-y-0 md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-4 md:items-start"
+                  : "space-y-4"
+              }`}
+            >
               {sections.map((section, si) => (
-                <section key={si} className="card p-4 sm:p-6">
+                <section
+                  key={si}
+                  className={`card p-4 sm:p-6 ${sideBySide && si === 0 ? "md:sticky md:top-20" : ""}`}
+                >
                   {section.title && <h2 className="section-title mb-3">{section.title}</h2>}
                   {section.paragraphs.map((para, pi) => (
                     <p key={pi} className="text-[15px] leading-relaxed text-ink/90 mb-2">{para}</p>

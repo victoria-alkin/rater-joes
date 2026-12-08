@@ -28,11 +28,13 @@ const TITLES = {
 function titleFor(pathname) {
   if (TITLES[pathname]) return TITLES[pathname];
   if (pathname.startsWith("/category/")) return "Categories";
+  if (pathname.endsWith("/not-found")) return "Product not found";
   if (pathname.startsWith("/products/")) return "Product";
   if (pathname.startsWith("/recipes/")) return "Recipe";
   if (pathname.startsWith("/edit-product/")) return "Edit product";
   if (pathname.startsWith("/edit-recipe/")) return "Edit recipe";
-  return null; // home and anything else: just "Rater Joe's"
+  if (pathname === "/") return null; // home: just "Rater Joe's"
+  return "Page not found";
 }
 
 export default function RouteTitle() {
