@@ -228,7 +228,7 @@ export default function App() {
             className="absolute inset-0 w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/60 to-brand-900/30" />
-          <div className="relative container-page pt-10 pb-14 sm:pt-20 sm:pb-24 text-white">
+          <div className="relative container-page pt-10 pb-14 sm:pt-14 sm:pb-20 text-white">
             <h1 className="font-display text-[2rem] leading-[1.1] sm:text-5xl font-semibold max-w-xl">
               Explore Trader Joe's reviews
             </h1>
@@ -252,7 +252,7 @@ export default function App() {
         </section>
 
         {/* ───── Search (overlaps hero) ───── */}
-        <div id="search-section" className="container-page -mt-3 sm:-mt-6 lg:mt-6 relative z-10">
+        <div id="search-section" className="container-page -mt-3 sm:-mt-6 lg:mt-4 relative z-10">
           <div className="relative max-w-2xl lg:mx-auto">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-faint pointer-events-none" />
             <input
@@ -304,12 +304,12 @@ export default function App() {
         ) : (
           <>
             {/* ───── Quick links ───── */}
-            <div className="container-page mt-4 sm:mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 max-w-2xl sm:mx-0 lg:mx-auto lg:max-w-6xl">
+            <div className="container-page mt-3 sm:mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 max-w-2xl sm:mx-0 lg:mx-auto lg:max-w-6xl">
               {quickLinks.map(({ to, label, sub, tone }) => (
                 <Link
                   key={to}
                   to={to}
-                  className={`group rounded-2xl border ${tone} px-3 py-2.5 sm:px-5 sm:py-4 flex flex-col justify-between min-h-[64px] sm:min-h-[76px] active:scale-[0.97] transition sm:hover:shadow-lift`}
+                  className={`group rounded-2xl border ${tone} px-3 py-2 sm:px-5 sm:py-3 flex flex-col justify-between min-h-[58px] sm:min-h-[66px] active:scale-[0.97] transition sm:hover:shadow-lift`}
                 >
                   <span className="flex items-start justify-between gap-1">
                     <span className="font-display text-[17px] sm:text-xl font-semibold leading-tight">{label}</span>
@@ -321,7 +321,7 @@ export default function App() {
             </div>
 
             {/* ───── Category chips (sticky) ───── */}
-            <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-16 z-30 mt-3 sm:mt-5 bg-cream/90 backdrop-blur border-b border-cream-200/70">
+            <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-16 z-30 mt-2 sm:mt-3 bg-cream/90 backdrop-blur border-b border-cream-200/70">
               <div className="container-page flex gap-2 overflow-x-auto no-scrollbar py-2 sm:py-2.5">
                 <Link to="/categories" className="chip chip-active shrink-0">
                   <LayoutGrid className="w-4 h-4" /> All
@@ -335,7 +335,7 @@ export default function App() {
             </div>
 
             {/* ───── Category rows ───── */}
-            <div className="mt-3 sm:mt-4 space-y-6 sm:space-y-12">
+            <div className="mt-2 sm:mt-3 space-y-5 sm:space-y-8">
               {loading
                 ? [0, 1, 2].map((i) => <RowSkeleton key={i} />)
                 : visibleCategories.map((cat, catIndex) => (
