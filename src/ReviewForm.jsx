@@ -12,7 +12,9 @@ import { useAuth } from "./AuthContext";
 import { Star, ImagePlus, X, PenLine, ChevronDown } from "lucide-react";
 
 // openSignal: bump this number to open the form from outside (e.g. "Be the first to review")
-export default function ReviewForm({ onSubmit, openSignal = 0 }) {
+// hideWhenClosed: show nothing until opened (the product page has its own
+// "Write a review" buttons, so the collapsed bar would be a duplicate)
+export default function ReviewForm({ onSubmit, openSignal = 0, hideWhenClosed = false }) {
   const [text, setText] = useState("");
   const [tags, setTags] = useState([]);
   const [rating, setRating] = useState(5);
@@ -117,8 +119,10 @@ export default function ReviewForm({ onSubmit, openSignal = 0 }) {
   const ratingLabels = ["", "Not for me", "It's okay", "Pretty good", "Really good", "Love it!"];
   const shownRating = hoverRating || rating;
 
+  if (hideWhenClosed && !isOpen) return null;
+
   return (
-    <div className="card mt-6 overflow-hidden">
+    <div className="card mt-3 overflow-hidden">
       <button
         type="button"
         className="w-full flex items-center gap-3 px-4 sm:px-5 h-14 text-left"

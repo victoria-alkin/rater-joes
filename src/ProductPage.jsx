@@ -41,7 +41,9 @@ import StarRating from "./StarRating";
 import { ProductMentionText } from "./ProductMentions";
 import ProductChatSection, { useChatMentions, ChatMentionsLink } from "./ProductChat";
 import { seasonStyles } from "./ProductCard";
-import { ChevronLeft, Heart, Share2, Pencil, Trash2, BookOpen, Plus, Link2, Check, Clock, Image as ImageIcon } from "lucide-react";
+import { ChevronLeft, Heart, Share2, Pencil, Trash2, BookOpen, Plus, Link2, Check, Clock, Star, Image as ImageIcon } from "lucide-react";
+import MoreInCategory from "./MoreInCategory";
+import { rememberPath } from "./returnTo";
 
 function UniversalWhatsappShareButton({ url }) {
   const handleClick = (e) => {
@@ -69,6 +71,23 @@ function slugifyCategory(category) {
     .replace(/(^-|-$)+/g, "");
 }
 
+// Soft avatar colours so different reviewers are easy to tell apart
+const AVATAR_COLORS = [
+  "bg-brand-50 text-brand-800",
+  "bg-amber-100 text-amber-900",
+  "bg-emerald-100 text-emerald-900",
+  "bg-sky-100 text-sky-900",
+  "bg-violet-100 text-violet-900",
+  "bg-orange-100 text-orange-900",
+  "bg-teal-100 text-teal-900",
+  "bg-rose-100 text-rose-900",
+];
+function avatarColor(name) {
+  let h = 0;
+  for (const ch of name || "") h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+
 export default function ProductPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -94,6 +113,7 @@ export default function ProductPage() {
   const [saving, setSaving] = useState(false);
   const [editingReviewId, setEditingReviewId] = useState(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [starFilter, setStarFilter] = useState(null); // show only N-star reviews
   const chatThreads = useChatMentions(id);
 
 
@@ -269,7 +289,9 @@ export default function ProductPage() {
   const openReviewForm = () => {
     setReviewOpenSignal((n) => n + 1);
     setTimeout(() => {
-      document.getElementById("reviews")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      // The form itself (below the rating summary on phones); else the section
+      const el = document.getElementById("review-form") || document.getElementById("reviews");
+      el?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 50);
   };
 
@@ -323,16 +345,39 @@ export default function ProductPage() {
     }, 50);
   };
 
+  // (Firestore Timestamps can't be subtracted directly, so compare milliseconds)
+  const ms = (t) => (t?.toMillis ? t.toMillis() : 0);
   let sortedReviews = [...reviews];
   if (sortOption === "newest") {
-    sortedReviews.sort((a, b) => b.createdAt - a.createdAt);
+    sortedReviews.sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
   } else if (sortOption === "oldest") {
-    sortedReviews.sort((a, b) => a.createdAt - b.createdAt);
+    sortedReviews.sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
   } else if (sortOption === "high-to-low") {
     sortedReviews.sort((a, b) => b.rating - a.rating);
   } else if (sortOption === "low-to-high") {
     sortedReviews.sort((a, b) => a.rating - b.rating);
   }
+
+  const shownReviews = starFilter ? sortedReviews.filter((r) => Math.round(r.rating) === starFilter) : sortedReviews;
+  const ratingCounts = reviews.reduce((acc, r) => {
+    const k = Math.round(r.rating);
+    acc[k] = (acc[k] || 0) + 1;
+    return acc;
+  }, {});
+
+  // The main "review" button: write, edit your own, or log in first
+  const reviewCta = !user ? "Log in to review" : myReview ? "Edit your review" : "Write a review";
+  const startReview = () => {
+    if (!user) {
+      // After logging in, come back here with the review form open
+      rememberPath(`/products/${id}`, "?review=1");
+      navigate("/login");
+    } else if (myReview) {
+      editMyReview();
+    } else {
+      openReviewForm();
+    }
+  };
 
   const shareUrl = `${window.location.origin}/products/${id}`;
 
@@ -365,7 +410,8 @@ export default function ProductPage() {
   const gallery =
     product.images && product.images.length > 0 ? product.images : product.image ? [product.image] : [];
 
-  const reviewerName = (r) => r.nickname || r.userEmail || "Anonymous";
+  // Never show email addresses publicly
+  const reviewerName = (r) => r.nickname || "Anonymous";
   const formatDate = (ts) => {
     const d = ts?.toDate ? ts.toDate() : null;
     return d ? d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
@@ -405,7 +451,7 @@ export default function ProductPage() {
                       modules={[Navigation, Pagination]}
                       navigation={gallery.length > 1}
                       pagination={gallery.length > 1 ? { clickable: true } : false}
-                      className="aspect-square"
+                      className="aspect-[4/3] sm:aspect-square"
                     >
                       {gallery.map((url, index) => (
                         <SwiperSlide key={index}>
@@ -433,7 +479,7 @@ export default function ProductPage() {
                     />
                   </>
                 ) : (
-                  <div className="aspect-square flex items-center justify-center text-ink-faint/40">
+                  <div className="aspect-[4/3] sm:aspect-square flex items-center justify-center text-ink-faint/40">
                     <ImageIcon className="w-12 h-12" strokeWidth={1.25} />
                   </div>
                 )}
@@ -469,58 +515,59 @@ export default function ProductPage() {
                 {product.name}
               </h1>
 
-              {average ? (
-                <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-sm">
-                  <StarRating value={Number(average)} size="w-[18px] h-[18px]" />
-                  <span className="font-semibold">{average}</span>
-                  <span className="text-ink-muted underline-offset-2 hover:underline">
-                    {reviews.length} review{reviews.length === 1 ? "" : "s"}
-                  </span>
-                </a>
-              ) : (
-                <div className="mt-2 text-sm">
-                  <span className="text-ink-muted">No ratings yet · </span>
-                  <a
-                    href="#reviews"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      openReviewForm();
-                    }}
-                    className="font-semibold text-brand-800 hover:underline"
-                  >
-                    Be the first to review
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                {average ? (
+                  <a href="#reviews" className="inline-flex items-center gap-2">
+                    <StarRating value={Number(average)} size="w-[18px] h-[18px]" />
+                    <span className="font-semibold">{average}</span>
+                    <span className="text-ink-muted underline-offset-2 hover:underline">
+                      {reviews.length} review{reviews.length === 1 ? "" : "s"}
+                    </span>
                   </a>
-                </div>
-              )}
-              <div>
+                ) : (
+                  <span className="text-ink-muted">No ratings yet</span>
+                )}
                 <ChatMentionsLink threads={chatThreads} />
               </div>
 
-              {/* Action buttons */}
+              {/* Actions: reviewing comes first, so it's on screen right away */}
               <div className="flex gap-2 mt-4">
+                <button onClick={startReview} className="btn-primary h-11 flex-1 sm:flex-none sm:px-6">
+                  <Star className="w-[18px] h-[18px]" />
+                  {reviewCta}
+                </button>
                 <button
                   onClick={handleToggleSave}
                   disabled={saving}
-                  className={`btn flex-1 sm:flex-none h-11 border ${
+                  className={`btn h-11 w-11 lg:w-auto px-0 lg:px-4 border ${
                     isSaved
                       ? "bg-brand-50 border-brand-200 text-brand-800"
                       : "bg-white border-cream-200 text-ink hover:bg-cream-100"
                   }`}
                   aria-pressed={isSaved}
+                  aria-label={isSaved ? "Saved to your list" : "Save to your list"}
+                  title={isSaved ? "Saved to your list" : "Save to your list"}
                 >
                   <Heart className={`w-[18px] h-[18px] ${isSaved ? "fill-brand-600 text-brand-600" : ""}`} />
-                  {isSaved ? "Saved" : "Save"}
+                  <span className="hidden lg:inline">{isSaved ? "Saved" : "Save"}</span>
                 </button>
-                <button onClick={handleShare} className="btn-secondary flex-1 sm:flex-none h-11">
-                  <Share2 className="w-[18px] h-[18px]" /> Share
+                <button
+                  onClick={handleShare}
+                  className="btn-secondary h-11 w-11 lg:w-auto px-0 lg:px-4"
+                  aria-label="Share"
+                  title="Share"
+                >
+                  <Share2 className="w-[18px] h-[18px]" />
+                  <span className="hidden lg:inline">Share</span>
                 </button>
                 <button
                   onClick={() => (user ? navigate(`/edit-product/${id}`) : setShowLoginMessage(true))}
-                  className="btn-secondary h-11 w-11 sm:w-auto px-0 sm:px-4"
-                  aria-label="Edit product"
+                  className="btn-secondary h-11 w-11 lg:w-auto px-0 lg:px-4"
+                  aria-label="Suggest an edit"
+                  title="Suggest an edit"
                 >
                   <Pencil className="w-[18px] h-[18px]" />
-                  <span className="hidden sm:inline">Edit</span>
+                  <span className="hidden lg:inline">Edit</span>
                 </button>
               </div>
 
@@ -592,140 +639,209 @@ export default function ProductPage() {
           </div>
 
           {/* ───── Reviews ───── */}
-          <section id="reviews" className="mt-10 scroll-mt-20 max-w-3xl">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="section-title">
-                Reviews{" "}
-                {reviews.length > 0 && (
-                  <span className="text-ink-faint font-sans text-lg font-medium">{reviews.length}</span>
-                )}
-              </h2>
-              {reviews.length > 1 && (
-                <select
-                  value={sortOption}
-                  onChange={(e) => setSortOption(e.target.value)}
-                  className="h-9 rounded-full border border-cream-200 bg-white pl-3 pr-8 text-sm"
-                  aria-label="Sort reviews"
-                >
-                  <option value="newest">Newest</option>
-                  <option value="oldest">Oldest</option>
-                  <option value="high-to-low">Highest rated</option>
-                  <option value="low-to-high">Lowest rated</option>
-                </select>
-              )}
-            </div>
+          <section id="reviews" className="mt-10 sm:mt-14 scroll-mt-20">
+            <div className="grid grid-cols-1 lg:grid-cols-[17rem_minmax(0,1fr)] gap-5 lg:gap-10 items-start">
+              {/* Summary: average and how the ratings break down */}
+              <aside className="lg:sticky lg:top-24">
+                <h2 className="section-title">Reviews</h2>
+                <div className="card p-4 sm:p-5 mt-3">
+                  {average ? (
+                    <>
+                      <div className="flex items-center gap-3">
+                        <span className="font-display text-5xl font-semibold leading-none">{average}</span>
+                        <div>
+                          <StarRating value={Number(average)} size="w-[18px] h-[18px]" />
+                          <div className="text-sm text-ink-muted mt-1">
+                            {reviews.length} review{reviews.length === 1 ? "" : "s"}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-4 space-y-1.5">
+                        {[5, 4, 3, 2, 1].map((stars) => {
+                          const n = ratingCounts[stars] || 0;
+                          const on = starFilter === stars;
+                          return (
+                            <button
+                              key={stars}
+                              onClick={() => setStarFilter(on ? null : stars)}
+                              disabled={!n}
+                              className={`w-full flex items-center gap-2 text-sm rounded-lg px-1.5 py-0.5 -mx-1.5 transition ${
+                                on ? "bg-brand-50" : n ? "hover:bg-cream-100" : "cursor-default"
+                              }`}
+                              aria-pressed={on}
+                              title={n ? `Show ${stars}-star reviews` : undefined}
+                            >
+                              <span className="w-7 shrink-0 text-left text-ink-muted">{stars}★</span>
+                              <span className="flex-1 h-2 rounded-full bg-cream-100 overflow-hidden">
+                                <span
+                                  className="block h-full rounded-full bg-amber-400"
+                                  style={{ width: `${reviews.length ? (n / reviews.length) * 100 : 0}%` }}
+                                />
+                              </span>
+                              <span className="w-6 shrink-0 text-right text-ink-faint">{n}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-sm text-ink-muted">
+                      <div className="font-semibold text-ink text-base">No reviews yet</div>
+                      Tried it? Be the first to say what you think.
+                    </div>
+                  )}
+                  <button onClick={startReview} className="btn-primary w-full h-11 mt-4">
+                    <Star className="w-[18px] h-[18px]" /> {reviewCta}
+                  </button>
+                </div>
+              </aside>
 
-            {user ? (
-              !reviewsLoaded ? null : myReview ? (
-                <div className="card mt-4 p-4 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold">You rated this</div>
-                    <StarRating value={myReview.rating} size="w-4 h-4" />
+              <div className="min-w-0">
+                {/* Sort / filter */}
+                {reviews.length > 1 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 lg:mt-1">
+                    <span className="text-sm text-ink-muted">
+                      {starFilter ? (
+                        <>
+                          Showing {starFilter}-star reviews ·{" "}
+                          <button onClick={() => setStarFilter(null)} className="font-semibold text-brand-800 hover:underline">
+                            Show all
+                          </button>
+                        </>
+                      ) : (
+                        `${reviews.length} reviews`
+                      )}
+                    </span>
+                    <select
+                      value={sortOption}
+                      onChange={(e) => setSortOption(e.target.value)}
+                      className="h-9 rounded-full border border-cream-200 bg-white pl-3 pr-8 text-sm"
+                      aria-label="Sort reviews"
+                    >
+                      <option value="newest">Newest</option>
+                      <option value="oldest">Oldest</option>
+                      <option value="high-to-low">Highest rated</option>
+                      <option value="low-to-high">Lowest rated</option>
+                    </select>
                   </div>
-                  {editingReviewId !== myReview.id && (
-                    <button onClick={editMyReview} className="btn-secondary h-9">
-                      <Pencil className="w-4 h-4" /> Edit your review
-                    </button>
+                )}
+
+                {user ? (
+                  !reviewsLoaded ? null : myReview ? (
+                    editingReviewId !== myReview.id && (
+                      <div className="card mt-3 p-4 flex items-center justify-between gap-3 bg-brand-50/40">
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold">You rated this</div>
+                          <StarRating value={myReview.rating} size="w-4 h-4" />
+                        </div>
+                        <button onClick={editMyReview} className="btn-secondary h-9">
+                          <Pencil className="w-4 h-4" /> Edit your review
+                        </button>
+                      </div>
+                    )
+                  ) : (
+                    <div id="review-form" className="scroll-mt-24">
+                      <ReviewForm onSubmit={handleReviewSubmit} productId={id} openSignal={reviewOpenSignal} hideWhenClosed />
+                    </div>
+                  )
+                ) : null}
+
+                <div className="mt-3 space-y-3">
+                  {shownReviews.length ? (
+                    shownReviews.map((r) => {
+                      const isOwner = user && (user.email === r.userEmail || user.uid === r.userId);
+                      return (
+                        <article key={r.id} id={`review-${r.id}`} className="card p-4 sm:p-5 scroll-mt-24">
+                          {editingReviewId === r.id ? (
+                            <EditReviewForm
+                              review={r}
+                              onCancel={() => setEditingReviewId(null)}
+                              onSave={() => handleReviewUpdate(r.id)}
+                            />
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-3">
+                                <span className={`w-9 h-9 shrink-0 rounded-full font-semibold flex items-center justify-center ${avatarColor(reviewerName(r))}`}>
+                                  {reviewerName(r).charAt(0).toUpperCase()}
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-sm font-semibold truncate">
+                                    {reviewerName(r)}
+                                    {isOwner && <span className="ml-1.5 text-xs font-medium text-brand-700">(you)</span>}
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <StarRating value={r.rating} size="w-3.5 h-3.5" />
+                                    {formatDate(r.createdAt) && (
+                                      <span className="text-xs text-ink-faint">{formatDate(r.createdAt)}</span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {r.text?.trim() && (
+                                <p className="mt-3 text-[15px] leading-relaxed text-ink/90 whitespace-pre-line"><ProductMentionText text={r.text} tags={r.taggedProducts} /></p>
+                              )}
+
+                              {r.images?.length > 0 && (
+                                <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar">
+                                  {r.images.map((img, imgIdx) => (
+                                    <img
+                                      key={imgIdx}
+                                      src={img.url}
+                                      alt={`Review photo ${imgIdx + 1}`}
+                                      loading="lazy"
+                                      onClick={() => {
+                                        setReviewLightboxImages(r.images.map((im) => im.url));
+                                        setReviewLightboxIndex(imgIdx);
+                                        setReviewLightboxOpen(true);
+                                      }}
+                                      className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 object-cover rounded-xl cursor-zoom-in border border-cream-200"
+                                    />
+                                  ))}
+                                </div>
+                              )}
+
+                              {isOwner && r._hasPendingImages && (
+                                <p className="mt-2 inline-flex items-center gap-1 text-xs text-amber-700">
+                                  <Clock className="w-3.5 h-3.5" /> Photos pending review
+                                </p>
+                              )}
+
+                              {(isAdmin || isOwner) && (
+                                <div className="flex gap-4 mt-3 pt-3 border-t border-cream-100 text-xs font-medium">
+                                  {isOwner && (
+                                    <button
+                                      onClick={() => setEditingReviewId(r.id)}
+                                      className="inline-flex items-center gap-1 text-ink-muted hover:text-ink"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" /> Edit
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => handleDeleteReview(r.id)}
+                                    className="inline-flex items-center gap-1 text-red-700 hover:underline"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                                  </button>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </article>
+                      );
+                    })
+                  ) : reviewsLoaded && !reviews.length ? null : (
+                    <div className="text-center py-8 text-ink-muted text-sm">No reviews match.</div>
                   )}
                 </div>
-              ) : (
-                <ReviewForm onSubmit={handleReviewSubmit} productId={id} openSignal={reviewOpenSignal} />
-              )
-            ) : (
-              <div className="card mt-4 p-4 flex items-center justify-between gap-3">
-                <span className="text-sm text-ink-muted">Tried it? Share what you think.</span>
-                <Link to="/login" className="btn-primary h-9">Log in to review</Link>
               </div>
-            )}
-
-            <div className="mt-4 space-y-3">
-              {sortedReviews.length ? (
-                sortedReviews.map((r) => {
-                  const isOwner = user && (user.email === r.userEmail || user.uid === r.userId);
-                  return (
-                    <article key={r.id} id={`review-${r.id}`} className="card p-4 sm:p-5 scroll-mt-24">
-                      {editingReviewId === r.id ? (
-                        <EditReviewForm
-                          review={r}
-                          onCancel={() => setEditingReviewId(null)}
-                          onSave={() => handleReviewUpdate(r.id)}
-                        />
-                      ) : (
-                        <>
-                          <div className="flex items-center gap-3">
-                            <span className="w-9 h-9 shrink-0 rounded-full bg-cream-100 text-ink-muted font-semibold flex items-center justify-center">
-                              {reviewerName(r).charAt(0).toUpperCase()}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="text-sm font-semibold truncate">{reviewerName(r)}</div>
-                              <div className="flex items-center gap-2">
-                                <StarRating value={r.rating} size="w-3.5 h-3.5" />
-                                {formatDate(r.createdAt) && (
-                                  <span className="text-xs text-ink-faint">{formatDate(r.createdAt)}</span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          {r.text?.trim() && (
-                            <p className="mt-3 text-[15px] leading-relaxed text-ink/90 whitespace-pre-line"><ProductMentionText text={r.text} tags={r.taggedProducts} /></p>
-                          )}
-
-                          {r.images?.length > 0 && (
-                            <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar">
-                              {r.images.map((img, imgIdx) => (
-                                <img
-                                  key={imgIdx}
-                                  src={img.url}
-                                  alt={`Review photo ${imgIdx + 1}`}
-                                  loading="lazy"
-                                  onClick={() => {
-                                    setReviewLightboxImages(r.images.map((im) => im.url));
-                                    setReviewLightboxIndex(imgIdx);
-                                    setReviewLightboxOpen(true);
-                                  }}
-                                  className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 object-cover rounded-xl cursor-zoom-in border border-cream-200"
-                                />
-                              ))}
-                            </div>
-                          )}
-
-                          {isOwner && r._hasPendingImages && (
-                            <p className="mt-2 inline-flex items-center gap-1 text-xs text-amber-700">
-                              <Clock className="w-3.5 h-3.5" /> Photos pending review
-                            </p>
-                          )}
-
-                          {(isAdmin || isOwner) && (
-                            <div className="flex gap-4 mt-3 pt-3 border-t border-cream-100 text-xs font-medium">
-                              {isOwner && (
-                                <button
-                                  onClick={() => setEditingReviewId(r.id)}
-                                  className="inline-flex items-center gap-1 text-ink-muted hover:text-ink"
-                                >
-                                  <Pencil className="w-3.5 h-3.5" /> Edit
-                                </button>
-                              )}
-                              <button
-                                onClick={() => handleDeleteReview(r.id)}
-                                className="inline-flex items-center gap-1 text-red-700 hover:underline"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" /> Delete
-                              </button>
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </article>
-                  );
-                })
-              ) : (
-                <div className="text-center py-8 text-ink-muted text-sm">No reviews yet.</div>
-              )}
             </div>
           </section>
 
           <ProductChatSection threads={chatThreads} productName={product.name} />
+
+          <MoreInCategory category={product.category} excludeId={id} />
+
 
           {reviewLightboxOpen && (
             <Lightbox
