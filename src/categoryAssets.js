@@ -48,8 +48,8 @@ import plantsandflowersHeader from "./assets/category-banners/plantsandflowers-h
 import plantsandflowersFooter from "./assets/category-banners/plantsandflowers-footer.webp"
 import plantsandflowersThumb from "./assets/category-banners/plantsandflowers-thumb.webp"
 import otherHeader from "./assets/category-banners/other-header-retouched.webp"
-import otherFooter from "./assets/category-banners/other-footer.webp"
-import otherThumb from "./assets/category-banners/other-thumb.webp"
+import otherFooter from "./assets/category-banners/other-footer-retouched.webp"
+import otherThumb from "./assets/category-banners/other-thumb-retouched.webp"
 
 const categoryAssets = {
   "Produce": {
