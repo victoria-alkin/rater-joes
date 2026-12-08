@@ -13,7 +13,6 @@ import {
   Search,
   Share2,
   ShoppingBasket,
-  Lightbulb,
 } from "lucide-react";
 import {
   collection,
@@ -595,10 +594,10 @@ export default function ChatBoard() {
   // A shared link to an older post (?post=ID) must render it, even past the first page
   useEffect(() => {
     if (!highlightedPostId) return;
-    const i = posts.findIndex((p) => p.id === highlightedPostId);
+    const i = sorted.findIndex((r) => r.post.id === highlightedPostId);
     if (i >= visibleCount) setVisibleCount(i + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [highlightedPostId, posts]);
+  }, [highlightedPostId, posts, sort]);
 
   // Products mentioned most across posts and comments (desktop sidebar)
   const talkedAbout = useMemo(() => {
@@ -630,6 +629,18 @@ export default function ChatBoard() {
     } catch {
       window.prompt("Copy this link:", url);
     }
+  };
+
+  // Latest comments across the chat (desktop sidebar)
+  const recentComments = posts
+    .flatMap((post) => (comments[post.id] || []).map((comment) => ({ comment, post })))
+    .sort((a, b) => millis(b.comment.createdAt) - millis(a.comment.createdAt))
+    .slice(0, 5);
+
+  const jumpToPost = (postId) => {
+    setSearch(""); // make sure it isn't filtered out
+    setHighlightedPostId(null);
+    setTimeout(() => setHighlightedPostId(postId), 0);
   };
 
   const filterByProduct = (name) => {
@@ -1265,16 +1276,34 @@ export default function ChatBoard() {
               </ul>
             </div>
           )}
-          <div className="card p-4 text-sm text-ink-muted">
-            <h2 className="flex items-center gap-1.5 font-semibold text-ink mb-2">
-              <Lightbulb className="w-4 h-4 text-amber-500" /> Tips
-            </h2>
-            <ul className="space-y-1.5 list-disc pl-4 marker:text-ink-faint">
-              <li>Type a product's name to tag it, so others can find your post from its page.</li>
-              <li>Paste a photo with Ctrl+V, or use the photo button.</li>
-              <li>Be kind, and keep it about Trader Joe's.</li>
-            </ul>
-          </div>
+          {recentComments.length > 0 && (
+            <div className="card p-4">
+              <h2 className="font-display text-lg font-semibold">Recent comments</h2>
+              <p className="text-xs text-ink-faint mt-0.5 mb-2">Jump into the latest conversations.</p>
+              <ul className="-mx-2">
+                {recentComments.map(({ comment, post }) => (
+                  <li key={comment.id}>
+                    <button
+                      onClick={() => jumpToPost(post.id)}
+                      className="w-full flex gap-2.5 px-2 py-2 rounded-xl text-left hover:bg-cream-100 transition"
+                    >
+                      <Avatar name={nameFor(comment)} size="w-8 h-8 text-xs" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm leading-snug line-clamp-2 break-words">
+                          <span className="font-semibold">{nameFor(comment)}</span>{" "}
+                          {/* Older comments stored tags as "[Name]": show just the name */}
+                          {(comment.text || "shared a photo").replace(/\[([^\]]+)\]/g, "$1")}
+                        </span>
+                        <span className="block text-xs text-ink-faint mt-0.5 truncate">
+                          {formatTimestamp(comment.createdAt)} · on "{(post.text || "a photo post").slice(0, 60)}"
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </aside>
       </div>
 
