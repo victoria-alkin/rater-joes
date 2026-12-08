@@ -100,6 +100,8 @@ export function ChatMentionsLink({ threads }) {
 }
 
 const name = (x) => x?.nickname || "Anonymous";
+// Older posts/comments stored tags as "[Name]": show just the name
+const plain = (text) => (text || "").replace(/\[([^\]]+)\]/g, "$1");
 
 /** The "In the chat" section on the product page. */
 export default function ProductChatSection({ threads, productName }) {
@@ -134,12 +136,12 @@ export default function ProductChatSection({ threads, productName }) {
                   <div className="text-xs text-ink-faint">
                     <span className="font-semibold text-ink-muted">{name(post)}</span> · {shortDate(post.createdAt)}
                   </div>
-                  {post.text && <p className="text-[15px] mt-0.5 line-clamp-2 break-words">{post.text}</p>}
+                  {post.text && <p className="text-[15px] mt-0.5 line-clamp-2 break-words">{plain(post.text)}</p>}
                   {lastComment && (
                     <p className="mt-2 flex gap-1.5 text-sm text-ink-muted">
                       <CornerDownRight className="w-4 h-4 shrink-0 mt-0.5 text-ink-faint" />
                       <span className="min-w-0 line-clamp-2 break-words">
-                        <span className="font-semibold">{name(lastComment)}:</span> {lastComment.text}
+                        <span className="font-semibold">{name(lastComment)}:</span> {plain(lastComment.text)}
                         {comments.length > 1 && (
                           <span className="text-ink-faint"> (+{comments.length - 1} more)</span>
                         )}
