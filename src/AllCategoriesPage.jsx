@@ -6,6 +6,7 @@ import Footer from "./Footer";
 import categories from "./categories";
 import categoryAssets from "./categoryAssets"; // optional for images
 import { loadProducts } from "./productIndex";
+import BackLink from "./BackLink";
 
 // Helper to slugify category names for URLs
 function slugifyCategory(category) {
@@ -32,7 +33,8 @@ export default function AllCategoriesPage() {
   return (
     <div className="page">
       <Navbar />
-      <main className="flex-grow container-page py-6 sm:py-10">
+      <main className="flex-grow container-page pt-3 sm:pt-6 pb-6 sm:pb-10">
+        <BackLink className="mb-3 sm:mb-4" />
         <h1 className="page-title">Browse categories</h1>
         <p className="text-ink-muted mt-1 mb-5 sm:mb-8">Pick an aisle to see every product and its reviews.</p>
 

@@ -10,6 +10,7 @@ import LazyImage from "./LazyImage";
 import recipesHeader from "./assets/recipes-header.webp";
 import recipesFooter from "./assets/recipes-footer.webp"
 import recipeCategories from "./recipeCategories";
+import { BannerBackLink } from "./BackLink";
 
 export default function RecipesPage() {
   const [recipes, setRecipes] = useState([]);
@@ -78,10 +79,19 @@ export default function RecipesPage() {
     <div className="page">
       <Navbar />
       <main className="flex-grow">
-        <section className="relative h-36 sm:h-52 overflow-hidden bg-brand-800">
+        <section className="relative h-28 sm:h-40 lg:h-44 overflow-hidden bg-cream-100">
+          {/* Wide screens: the artwork is shown at most 1000px wide (stretched
+              wider, a short banner would crop the "Recipes" lettering), with
+              a blurred copy filling the sides */}
           <img
             src={recipesHeader}
-            className="absolute inset-0 w-full h-full object-cover"
+            alt=""
+            aria-hidden="true"
+            className="hidden lg:block absolute inset-0 w-full h-full object-cover blur-lg scale-125"
+          />
+          <img
+            src={recipesHeader}
+            className="absolute inset-0 w-full h-full object-cover lg:left-1/2 lg:-translate-x-1/2 lg:w-[1000px] lg:max-w-none lg:[mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]"
             alt=""
             loading="eager"
             fetchpriority="high"
@@ -89,6 +99,7 @@ export default function RecipesPage() {
           />
           {/* The banner artwork already says "Recipes" */}
           <h1 className="sr-only">Recipes</h1>
+          <BannerBackLink />
         </section>
 
         <div className="container-page max-w-5xl py-4 sm:py-6">

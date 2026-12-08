@@ -43,6 +43,7 @@ import "yet-another-react-lightbox/styles.css";
 import EmptyIcon from "./EmptyIcon";
 import { norm, loadProducts } from "./productIndex";
 import { MentionInput, ProductMentionText, addTag, tagsInText, removeTagText } from "./ProductMentions";
+import { BannerBackLink } from "./BackLink";
 
 // Comments start collapsed to the newest one plus a "View all N comments"
 // link (no comment box either), so more posts fit on screen. Opening a post's
@@ -859,6 +860,7 @@ export default function ChatBoard() {
         />
         {/* The banner artwork already says "Chat Board" */}
         <h1 className="sr-only">Chat Board</h1>
+        <BannerBackLink />
       </section>
 
       <div className="flex-grow w-full max-w-5xl mx-auto px-4 pt-4 sm:pt-6 pb-8 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8 lg:items-start">

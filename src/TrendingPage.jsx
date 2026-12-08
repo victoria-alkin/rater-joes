@@ -14,6 +14,7 @@ import {
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { Link } from 'react-router-dom';
+import BackLink from './BackLink';
 import { Flame, Star, BookOpen, ChevronRight, Trophy } from "lucide-react";
 
 const WINDOW_DAYS = 14;
@@ -153,7 +154,8 @@ export default function TrendingPage() {
   return (
     <div className="page">
       <Navbar />
-      <main className="flex-grow container-page max-w-3xl lg:max-w-6xl py-6 sm:py-10">
+      <main className="flex-grow container-page max-w-3xl lg:max-w-6xl pt-3 sm:pt-6 pb-6 sm:pb-10">
+        <BackLink className="mb-3 sm:mb-4" />
         <div className="flex items-center gap-3 mb-1">
           <span className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
             <Flame className="w-6 h-6" />
