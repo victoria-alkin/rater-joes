@@ -40,11 +40,15 @@ const getErrorMessage = (errorCode) => {
 
 export default function AuthForm() {
   const { user, login, signup, logout, resetPassword, sendVerificationEmail } = useAuth();
-  // /login?email=…&mode=reset (used by the links on /auth/action)
+  // /login?email=…&mode=reset (used by the links on /auth/action);
+  // /login?mode=signup opens the sign-up form (home page "Sign up" links)
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState(searchParams.get("email") || "");
   const [password, setPassword] = useState("");
-  const [mode, setMode] = useState(searchParams.get("mode") === "reset" ? "reset" : "login");
+  const [mode, setMode] = useState(() => {
+    const m = searchParams.get("mode");
+    return m === "reset" || m === "signup" ? m : "login";
+  });
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [isVerifying, setIsVerifying] = useState(false);

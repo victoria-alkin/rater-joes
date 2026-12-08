@@ -154,12 +154,20 @@ export default function App() {
                   Browse
                 </button>
               ) : (
-                <Link
-                  to="/login"
-                  className="inline-block px-6 py-3 bg-rose-900 rounded text-white hover:bg-red-700"
-                >
-                  Log In
-                </Link>
+                <div>
+                  <Link
+                    to="/login"
+                    className="inline-block px-6 py-3 bg-rose-900 rounded text-white hover:bg-red-700"
+                  >
+                    Log In
+                  </Link>
+                  <p className="mt-2 text-sm">
+                    New here?{" "}
+                    <Link to="/login?mode=signup" className="font-semibold underline underline-offset-2 hover:no-underline">
+                      Sign up
+                    </Link>
+                  </p>
+                </div>
               )}
             </div>
           </div>
@@ -179,9 +187,17 @@ export default function App() {
                 Find the top-rated products and share your own feedback with the community.
               </p>
               {!user && (
-                <Link to="/login" className="btn mt-3 h-9 px-4 bg-white text-brand-800 hover:bg-brand-50">
-                  Log in to review
-                </Link>
+                <>
+                  <Link to="/login" className="btn mt-3 h-9 px-4 bg-white text-brand-800 hover:bg-brand-50">
+                    Log in to review
+                  </Link>
+                  <p className="mt-1.5 text-[13px] text-white/85">
+                    New here?{" "}
+                    <Link to="/login?mode=signup" className="font-semibold text-white underline underline-offset-2">
+                      Sign up
+                    </Link>
+                  </p>
+                </>
               )}
             </div>
           </div>
@@ -217,9 +233,17 @@ export default function App() {
               Find the top-rated products and share your own feedback with the community.
             </p>
             {!user && (
-              <Link to="/login" className="btn mt-5 h-11 px-5 bg-white text-brand-800 hover:bg-brand-50">
-                Log in to review
-              </Link>
+              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Link to="/login" className="btn h-11 px-5 bg-white text-brand-800 hover:bg-brand-50">
+                  Log in to review
+                </Link>
+                <span className="text-sm text-white/85">
+                  New here?{" "}
+                  <Link to="/login?mode=signup" className="font-semibold text-white underline underline-offset-2">
+                    Sign up
+                  </Link>
+                </span>
+              </div>
             )}
           </div>
         </section>

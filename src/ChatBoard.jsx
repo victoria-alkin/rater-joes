@@ -220,6 +220,8 @@ export default function ChatBoard() {
   const [commentImages, setCommentImages] = useState({});
   const [expandedPosts, setExpandedPosts] = useState({});
   const [commentTaggerOpen, setCommentTaggerOpen] = useState({});
+  // Which comment the comment box is replying to, per post ({ id, name }); none = reply to the post
+  const [replyTarget, setReplyTarget] = useState({});
   const [highlightedPostId, setHighlightedPostId] = useState(null);
   const [searchParams] = useSearchParams();
   // Search the chat (posts, comments, names and tagged products); ?q= prefills it
@@ -445,9 +447,12 @@ export default function ChatBoard() {
       imageUrl = await getDownloadURL(imageRef);
     }
 
+    const target = replyTarget[postId];
     await addDoc(collection(db, "chat_posts", postId, "comments"), {
       text,
       image: imageUrl,
+      // Replies to a comment (not the post itself) point at it
+      ...(target ? { replyTo: target.id, replyToName: target.name } : {}),
       productIds: tagged.map((p) => p.id),
       taggedProducts: tagged.map((p) => ({ id: p.id, name: p.name })),
       createdAt: serverTimestamp(),
@@ -461,6 +466,7 @@ export default function ChatBoard() {
     setCommentTaggedProducts((prev) => ({ ...prev, [postId]: [] }));
     setCommentProductSearch((prev) => ({ ...prev, [postId]: "" }));
     setCommentTaggerOpen((prev) => ({ ...prev, [postId]: false }));
+    setReplyTarget((prev) => ({ ...prev, [postId]: null }));
     setExpandedPosts((prev) => ({ ...prev, [postId]: true }));
   };
 
@@ -667,6 +673,164 @@ export default function ChatBoard() {
     [newPostImages]
   );
   useEffect(() => () => previewUrls.forEach((u) => u && URL.revokeObjectURL(u)), [previewUrls]);
+
+  // The comment box: replies to the post, or (after "Reply") to a comment
+  const renderCommentBox = (post) => {
+    const target = replyTarget[post.id];
+    return (
+                      <div className={target ? "space-y-2" : "mt-3 space-y-2"}>
+                        {target && (
+                          <div className="flex items-center gap-2 text-xs text-ink-muted pl-10">
+                            <span>
+                              Replying to <span className="font-semibold text-ink">{target.name}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setReplyTarget((prev) => ({ ...prev, [post.id]: null }))}
+                              className="font-semibold text-ink-faint hover:text-ink"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        )}
+                        <TagChips
+                          products={commentTaggedProducts[post.id] || []}
+                          onRemove={(pid) => removeCommentProductTag(post.id, pid)}
+                        />
+                        {commentTaggerOpen[post.id] && (
+                          <ProductTagPicker
+                            products={products}
+                            excludeIds={(commentTaggedProducts[post.id] || []).map((p) => p.id)}
+                            value={commentProductSearch[post.id] || ""}
+                            onChange={(v) => setCommentProductSearch((prev) => ({ ...prev, [post.id]: v }))}
+                            onPick={(product) => addCommentProductTag(post.id, product)}
+                            onClose={() => {
+                              setCommentTaggerOpen((prev) => ({ ...prev, [post.id]: false }));
+                              setCommentProductSearch((prev) => ({ ...prev, [post.id]: "" }));
+                            }}
+                            autoFocus
+                          />
+                        )}
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            handleNewComment(post.id);
+                          }}
+                          className="flex items-center gap-2"
+                        >
+                          <Avatar name={myName || user.email} size="w-8 h-8 text-xs" />
+                          <div className="relative flex-1 min-w-0">
+                            <MentionInput
+                              id={`comment-input-${post.id}`}
+                              type="text"
+                              placeholder={target ? `Reply to ${target.name}…` : "Write a comment…"}
+                              onKeyDown={(e) => {
+                                if (e.key === "Escape" && target) setReplyTarget((prev) => ({ ...prev, [post.id]: null }));
+                              }}
+                              value={commentInputs[post.id] || ""}
+                              onChange={(v) => setCommentInputs((prev) => ({ ...prev, [post.id]: v }))}
+                              tags={commentTaggedProducts[post.id] || []}
+                              onTag={(p) =>
+                                setCommentTaggedProducts((prev) => ({ ...prev, [post.id]: addTag(prev[post.id] || [], p) }))
+                              }
+                              className="w-full h-10 rounded-full bg-cream-100 border border-transparent pl-4 pr-20 text-[15px] placeholder:text-ink-faint focus:outline-none focus:bg-white focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition"
+                            />
+                            <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCommentTaggerOpen((prev) => ({ ...prev, [post.id]: !prev[post.id] }))
+                                }
+                                className="w-8 h-8 rounded-full flex items-center justify-center text-ink-faint hover:text-brand-800 hover:bg-white"
+                                aria-label="Tag a product"
+                                title="Tag a product"
+                              >
+                                <Tag className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={!(commentInputs[post.id] || "").trim()}
+                                className="w-8 h-8 rounded-full flex items-center justify-center text-brand-800 hover:bg-white disabled:text-ink-faint/50"
+                                aria-label="Send comment"
+                              >
+                                <Send className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        </form>
+                      </div>
+    );
+  };
+
+  // One comment (or reply) in a post's thread
+  const renderComment = (post, comment, byId) => {
+                          const key = `${post.id}-${comment.id}`;
+                          const cLikes = commentLikes[key] || [];
+                          const cLiked = !!user && cLikes.includes(user.uid);
+                          const cNames = cLikes.map((uid) => likerName(uid, commentLikerNicknames));
+    return (
+                            <div className="flex gap-2.5">
+                              <Avatar name={nameFor(comment)} size="w-8 h-8 text-xs" />
+                              <div className="min-w-0 flex-1">
+                                <div className="inline-block max-w-full rounded-2xl bg-cream-100 px-3 py-2">
+                                  <div className="text-[13px] font-semibold">
+                                    {nameFor(comment)}
+                                    {/* Reply to a reply: say who it answers */}
+                                    {comment.replyTo && byId[comment.replyTo]?.replyTo && comment.replyToName && (
+                                      <span className="font-normal text-ink-faint"> › {comment.replyToName}</span>
+                                    )}
+                                  </div>
+                                  {comment.text && (
+                                    <p className="text-[14px] leading-snug whitespace-pre-line break-words">
+                                      <ProductMentionText text={comment.text} tags={tagsFor(comment)} highlight={terms} />
+                                    </p>
+                                  )}
+                                </div>
+                                {comment.image && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openLightbox([comment.image], 0)}
+                                    className="block mt-1.5"
+                                  >
+                                    <img src={comment.image} alt="Comment photo" loading="lazy" className="w-40 h-auto rounded-xl" />
+                                  </button>
+                                )}
+                                <div className="flex items-center gap-3 mt-1 pl-3 text-xs text-ink-faint">
+                                  <span title={fullDate(comment.createdAt)}>{formatTimestamp(comment.createdAt)}</span>
+                                  <button
+                                    onClick={() => (user ? toggleCommentLike(post.id, comment.id) : navigate("/login"))}
+                                    title={cNames.join(", ") || (user ? "Like" : "Log in to like")}
+                                    className={`inline-flex items-center gap-1 font-semibold ${
+                                      cLiked ? "text-brand-700" : "hover:text-ink"
+                                    }`}
+                                  >
+                                    <Heart className={`w-3.5 h-3.5 ${cLiked ? "fill-brand-600 text-brand-600" : ""}`} />
+                                    {cLikes.length > 0 ? cLikes.length : "Like"}
+                                  </button>
+                                  {user && (
+                                    <button
+                                      onClick={() => {
+                                        setReplyTarget((prev) => ({ ...prev, [post.id]: { id: comment.id, name: nameFor(comment) } }));
+                                        openComments(setExpandedPosts, post.id, true);
+                                      }}
+                                      className="font-semibold hover:text-ink"
+                                    >
+                                      Reply
+                                    </button>
+                                  )}
+                                  {!!user && (isAdmin || user.uid === comment.userId) && (
+                                    <button
+                                      onClick={() => deleteComment(post.id, comment.id, comment.image)}
+                                      className="font-semibold hover:text-red-700"
+                                    >
+                                      Delete
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+    );
+  };
 
   const openLightbox = (images, index) => {
     setLightboxImages(images.map((src) => ({ src })));
@@ -926,11 +1090,27 @@ export default function ChatBoard() {
                 const postComments = comments[post.id] || [];
                 const expanded = !!expandedPosts[post.id];
                 // While searching, collapsed posts show the comments that match
+                // Threads: top-level comments, each followed by its replies
+                // (a reply to a reply joins the same thread)
+                const byId = Object.fromEntries(postComments.map((c) => [c.id, c]));
+                const rootOf = (c) => {
+                  let x = c;
+                  for (let n = 0; x.replyTo && byId[x.replyTo] && n < 20; n++) x = byId[x.replyTo];
+                  return x.id;
+                };
+                const topLevel = postComments.filter((c) => !c.replyTo || !byId[c.replyTo]);
+                const repliesOf = {};
+                postComments.forEach((c) => {
+                  if (c.replyTo && byId[c.replyTo]) (repliesOf[rootOf(c)] ||= []).push(c);
+                });
+                const target = replyTarget[post.id];
+                const targetRoot = target && byId[target.id] ? rootOf(byId[target.id]) : null;
+                // Collapsed: the newest thread's first comment (search: the matching comments)
                 const shownComments = expanded
                   ? postComments
                   : matchedComments.length
                   ? matchedComments
-                  : postComments.slice(-1);
+                  : topLevel.slice(-1);
                 const postLikes = likes[post.id] || [];
                 const liked = !!user && postLikes.includes(user.uid);
                 const likerNames = postLikes.map((uid) => likerName(uid, likerNicknames));
@@ -1082,62 +1262,29 @@ export default function ChatBoard() {
                           </button>
                         )}
 
-                        {shownComments.map((comment) => {
-                          const key = `${post.id}-${comment.id}`;
-                          const cLikes = commentLikes[key] || [];
-                          const cLiked = !!user && cLikes.includes(user.uid);
-                          const cNames = cLikes.map((uid) => likerName(uid, commentLikerNicknames));
+                        {(expanded ? topLevel : shownComments).map((comment) => {
+                          const replies = expanded ? repliesOf[comment.id] || [] : [];
+                          const hiddenReplies = !expanded && !searching ? (repliesOf[comment.id] || []).length : 0;
                           return (
-                            <div key={comment.id} className="flex gap-2.5">
-                              <Avatar name={nameFor(comment)} size="w-8 h-8 text-xs" />
-                              <div className="min-w-0 flex-1">
-                                <div className="inline-block max-w-full rounded-2xl bg-cream-100 px-3 py-2">
-                                  <div className="text-[13px] font-semibold">{nameFor(comment)}</div>
-                                  {comment.text && (
-                                    <p className="text-[14px] leading-snug whitespace-pre-line break-words">
-                                      <ProductMentionText text={comment.text} tags={tagsFor(comment)} highlight={terms} />
-                                    </p>
-                                  )}
+                            <div key={comment.id} className="space-y-2.5">
+                              {renderComment(post, comment, byId)}
+                              {(replies.length > 0 || targetRoot === comment.id) && (
+                                <div className="ml-10 space-y-2.5">
+                                  {replies.map((reply) => (
+                                    <div key={reply.id}>{renderComment(post, reply, byId)}</div>
+                                  ))}
+                                  {/* Replying in this thread: the box sits right under it */}
+                                  {targetRoot === comment.id && renderCommentBox(post)}
                                 </div>
-                                {comment.image && (
-                                  <button
-                                    type="button"
-                                    onClick={() => openLightbox([comment.image], 0)}
-                                    className="block mt-1.5"
-                                  >
-                                    <img src={comment.image} alt="Comment photo" loading="lazy" className="w-40 h-auto rounded-xl" />
-                                  </button>
-                                )}
-                                <div className="flex items-center gap-3 mt-1 pl-3 text-xs text-ink-faint">
-                                  <span title={fullDate(comment.createdAt)}>{formatTimestamp(comment.createdAt)}</span>
-                                  <button
-                                    onClick={() => (user ? toggleCommentLike(post.id, comment.id) : navigate("/login"))}
-                                    title={cNames.join(", ") || (user ? "Like" : "Log in to like")}
-                                    className={`inline-flex items-center gap-1 font-semibold ${
-                                      cLiked ? "text-brand-700" : "hover:text-ink"
-                                    }`}
-                                  >
-                                    <Heart className={`w-3.5 h-3.5 ${cLiked ? "fill-brand-600 text-brand-600" : ""}`} />
-                                    {cLikes.length > 0 ? cLikes.length : "Like"}
-                                  </button>
-                                  {user && (
-                                    <button
-                                      onClick={() => openComments(setExpandedPosts, post.id, true)}
-                                      className="font-semibold hover:text-ink"
-                                    >
-                                      Reply
-                                    </button>
-                                  )}
-                                  {!!user && (isAdmin || user.uid === comment.userId) && (
-                                    <button
-                                      onClick={() => deleteComment(post.id, comment.id, comment.image)}
-                                      className="font-semibold hover:text-red-700"
-                                    >
-                                      Delete
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
+                              )}
+                              {hiddenReplies > 0 && (
+                                <button
+                                  onClick={() => openComments(setExpandedPosts, post.id, false)}
+                                  className="ml-10 text-xs font-semibold text-ink-muted hover:text-ink"
+                                >
+                                  View {hiddenReplies} {hiddenReplies === 1 ? "reply" : "replies"}
+                                </button>
+                              )}
                             </div>
                           );
                         })}
@@ -1159,72 +1306,7 @@ export default function ChatBoard() {
                         <Link to="/login" className="font-semibold text-brand-800 hover:underline">Log in</Link> to comment.
                       </p>
                     )}
-                    {user && expanded ? (
-                      <div className="mt-3 space-y-2">
-                        <TagChips
-                          products={commentTaggedProducts[post.id] || []}
-                          onRemove={(pid) => removeCommentProductTag(post.id, pid)}
-                        />
-                        {commentTaggerOpen[post.id] && (
-                          <ProductTagPicker
-                            products={products}
-                            excludeIds={(commentTaggedProducts[post.id] || []).map((p) => p.id)}
-                            value={commentProductSearch[post.id] || ""}
-                            onChange={(v) => setCommentProductSearch((prev) => ({ ...prev, [post.id]: v }))}
-                            onPick={(product) => addCommentProductTag(post.id, product)}
-                            onClose={() => {
-                              setCommentTaggerOpen((prev) => ({ ...prev, [post.id]: false }));
-                              setCommentProductSearch((prev) => ({ ...prev, [post.id]: "" }));
-                            }}
-                            autoFocus
-                          />
-                        )}
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            handleNewComment(post.id);
-                          }}
-                          className="flex items-center gap-2"
-                        >
-                          <Avatar name={myName || user.email} size="w-8 h-8 text-xs" />
-                          <div className="relative flex-1 min-w-0">
-                            <MentionInput
-                              id={`comment-input-${post.id}`}
-                              type="text"
-                              placeholder="Write a comment…"
-                              value={commentInputs[post.id] || ""}
-                              onChange={(v) => setCommentInputs((prev) => ({ ...prev, [post.id]: v }))}
-                              tags={commentTaggedProducts[post.id] || []}
-                              onTag={(p) =>
-                                setCommentTaggedProducts((prev) => ({ ...prev, [post.id]: addTag(prev[post.id] || [], p) }))
-                              }
-                              className="w-full h-10 rounded-full bg-cream-100 border border-transparent pl-4 pr-20 text-[15px] placeholder:text-ink-faint focus:outline-none focus:bg-white focus:border-brand-200 focus:ring-4 focus:ring-brand-100 transition"
-                            />
-                            <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setCommentTaggerOpen((prev) => ({ ...prev, [post.id]: !prev[post.id] }))
-                                }
-                                className="w-8 h-8 rounded-full flex items-center justify-center text-ink-faint hover:text-brand-800 hover:bg-white"
-                                aria-label="Tag a product"
-                                title="Tag a product"
-                              >
-                                <Tag className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="submit"
-                                disabled={!(commentInputs[post.id] || "").trim()}
-                                className="w-8 h-8 rounded-full flex items-center justify-center text-brand-800 hover:bg-white disabled:text-ink-faint/50"
-                                aria-label="Send comment"
-                              >
-                                <Send className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-                        </form>
-                      </div>
-                    ) : null}
+                    {user && expanded && !targetRoot ? renderCommentBox(post) : null}
                   </article>
                 );
               })}

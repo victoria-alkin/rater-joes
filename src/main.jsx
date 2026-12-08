@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import lazyWithReload from "./lazyWithReload";
 import ErrorBoundary from "./ErrorBoundary";
 import RouteTitle from "./RouteTitle";
+import ScrollToTop from "./ScrollToTop";
 import './index.css'
 import { AuthProvider } from "./AuthContext";
 import { HelmetProvider } from "react-helmet-async";
@@ -54,6 +55,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <AuthProvider>
         <BrowserRouter>
           <RouteTitle />
+          <ScrollToTop />
           <RouteErrorBoundary>
           <Suspense fallback={<Loader />}>
             <Routes>
