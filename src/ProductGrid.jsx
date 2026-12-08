@@ -26,6 +26,7 @@ export default function ProductGrid({
   emptyIcon = ShoppingBasket,
   emptyText = "Nothing here yet.",
   fromCategory,
+  hideSeason = false, // e.g. on the Seasonal page, where every card is the same season
 }) {
   if (loading) return <ProductGridSkeleton />;
 
@@ -51,7 +52,7 @@ export default function ProductGrid({
           description={product.description}
           avgRating={product.avgRating}
           reviewCount={product.reviewCount}
-          seasonal={product.seasonal}
+          seasonal={hideSeason ? false : product.seasonal}
           season={product.season}
           newUntil={product.newUntil}
           fromCategory={fromCategory}
