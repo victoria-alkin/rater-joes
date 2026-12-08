@@ -94,6 +94,7 @@ const categoryAssets = {
   },
   "Dairy": {
     headerImage: dairyHeader,
+    headerPosition: "center 45%", // keep the "DAIRY" lettering in frame
     footerImage: dairyFooter,
     thumbnailImage: dairyThumb,
   },

@@ -111,12 +111,13 @@ export default function CategoryPage() {
 
       <main className="flex-grow">
         {/* Banner */}
-        <section className="relative h-36 sm:h-56 overflow-hidden bg-brand-800">
+        <section className="relative h-32 sm:h-48 overflow-hidden bg-brand-800">
           {assets.headerImage && (
             <img
               src={assets.headerImage}
               alt=""
               className="absolute inset-0 w-full h-full object-cover"
+              style={assets.headerPosition ? { objectPosition: assets.headerPosition } : undefined}
             />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
