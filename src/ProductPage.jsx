@@ -2,7 +2,8 @@ import { useParams, Link, useNavigate, useLocation, useSearchParams } from "reac
 import { notify, confirmDialog } from "./feedback";
 import { useState, useEffect } from "react";
 import { db, getStorage } from "./firebase";
-import { productCategories } from "./categories";
+import categories, { productCategories } from "./categories";
+import { previousPath } from "./navHistory";
 import {
   collection,
   doc,
@@ -119,6 +120,14 @@ export default function ProductPage() {
 
 
   const fromCategory = location.state?.fromCategory;
+  // Where Back goes: the category page they came from, if that's where it was
+  const cameFrom = previousPath(location);
+  const canGoBack = !!cameFrom && window.history.state?.idx > 0;
+  const backCategory =
+    fromCategory ||
+    (cameFrom?.startsWith("/category/") &&
+      categories.find((c) => slugifyCategory(c) === cameFrom.slice(10).split(/[?#]/)[0])) ||
+    null;
 
   const fetchProduct = async () => {
     try {
@@ -432,14 +441,14 @@ export default function ProductPage() {
 
       <main className="flex-grow">
         <div className="container-page pt-3 sm:pt-6 pb-6 max-w-5xl">
-          {/* Back: to the category page they came from; otherwise to the
-              previous page on this site; from a shared link, to the product's
-              main category */}
-          {(fromCategory || product?.category) && (
+          {/* Back: returns to the previous page on this site (labelled with the
+              category when that's where they came from); from a shared link,
+              goes to the product's main category */}
+          {(backCategory || product?.category) && (
             <Link
-              to={`/category/${slugifyCategory(fromCategory || product.category)}`}
+              to={`/category/${slugifyCategory(backCategory || product.category)}`}
               onClick={(e) => {
-                if (!fromCategory && window.history.state?.idx > 0) {
+                if (canGoBack) {
                   e.preventDefault();
                   navigate(-1);
                 }
@@ -447,11 +456,7 @@ export default function ProductPage() {
               className="inline-flex items-center gap-1 h-8 pl-1.5 pr-3 mb-3 rounded-full bg-white border border-cream-200 text-sm font-medium text-ink-muted hover:text-ink"
             >
               <ChevronLeft className="w-4 h-4" />
-              {fromCategory
-                ? `Back to ${fromCategory}`
-                : window.history.state?.idx > 0
-                ? "Back"
-                : `Back to ${product.category}`}
+              {backCategory ? `Back to ${backCategory}` : canGoBack ? "Back" : `Back to ${product.category}`}
             </Link>
           )}
 

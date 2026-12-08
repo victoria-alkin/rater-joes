@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
+import { previousPath } from "./navHistory";
 import { CheckCircle2, ChevronLeft, Home } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "./firebase";
@@ -46,9 +47,17 @@ export default function EditProductPage() {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
-  const handleCancel = () => {
-    navigate(`/products/${id}`);
+  // Return to the product page. If that's where they came from, step back to
+  // it, so the edit form isn't left in the history (Back on the product page
+  // would otherwise open the edit form again).
+  const location = useLocation();
+  const backToProduct = (e) => {
+    e?.preventDefault();
+    const from = previousPath(location) || "";
+    if (from.split(/[?#]/)[0] === `/products/${id}` && window.history.state?.idx > 0) navigate(-1);
+    else navigate(`/products/${id}`, { replace: true });
   };
+  const handleCancel = () => backToProduct();
 
   if (loading) {
     return (
@@ -86,7 +95,7 @@ export default function EditProductPage() {
                 An admin will review it, and it will show on the product page once approved.
               </p>
               <div className="flex flex-col sm:flex-row justify-center gap-2 mt-6">
-                <Link to={`/products/${id}`} className="btn-primary h-11 px-6">
+                <Link to={`/products/${id}`} onClick={backToProduct} className="btn-primary h-11 px-6">
                   <ChevronLeft className="w-4 h-4" /> Back to {product.name}
                 </Link>
                 <Link to="/" className="btn-secondary h-11 px-6">
