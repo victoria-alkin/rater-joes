@@ -39,6 +39,7 @@ import { saveProduct, unsaveProduct, getSavedProductIds } from './utils/savedLis
 import EditReviewForm from "./EditReviewForm";
 import StarRating from "./StarRating";
 import { ProductMentionText } from "./ProductMentions";
+import ProductChatSection, { useChatMentions, ChatMentionsLink } from "./ProductChat";
 import { seasonStyles } from "./ProductCard";
 import { ChevronLeft, Heart, Share2, Pencil, Trash2, BookOpen, Plus, Link2, Check, Clock, Image as ImageIcon } from "lucide-react";
 
@@ -93,6 +94,7 @@ export default function ProductPage() {
   const [saving, setSaving] = useState(false);
   const [editingReviewId, setEditingReviewId] = useState(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const chatThreads = useChatMentions(id);
 
 
   const fromCategory = location.state?.fromCategory;
@@ -490,6 +492,9 @@ export default function ProductPage() {
                   </a>
                 </div>
               )}
+              <div>
+                <ChatMentionsLink threads={chatThreads} />
+              </div>
 
               {/* Action buttons */}
               <div className="flex gap-2 mt-4">
@@ -719,6 +724,8 @@ export default function ProductPage() {
               )}
             </div>
           </section>
+
+          <ProductChatSection threads={chatThreads} productName={product.name} />
 
           {reviewLightboxOpen && (
             <Lightbox

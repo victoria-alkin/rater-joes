@@ -42,6 +42,13 @@ service cloud.firestore {
       allow read: if true;
     }
 
+    // Collection-group reads of comments (collectionGroup(db, "comments")),
+    // used by product pages to find chat comments that tag the product. Chat
+    // and recipe comments are already publicly readable; read-only.
+    match /{path=**}/comments/{commentId} {
+      allow read: if true;
+    }
+
     // Recipes
     match /recipes/{recipeId} {
       allow read: if resource.data.approved == true || isAdmin();
