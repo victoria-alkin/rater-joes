@@ -13,6 +13,7 @@ export default function PageBanner({
   addLink = "/add-item",
   showTitle = true, // false when the artwork already has the title painted in
   height = "h-40 sm:h-60",
+  imageClassName = "", // e.g. zoom the artwork in on phones
   back = true,
 }) {
   const navigate = useNavigate();
@@ -31,7 +32,7 @@ export default function PageBanner({
         <img
           src={image}
           alt=""
-          className="absolute inset-0 w-full h-full object-cover"
+          className={`absolute inset-0 w-full h-full object-cover ${imageClassName}`}
           style={{ objectPosition }}
           fetchpriority="high"
         />

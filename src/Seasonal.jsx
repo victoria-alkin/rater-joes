@@ -28,6 +28,10 @@ const seasonIcons = { Winter: Snowflake, Spring: Flower2, Summer: Sun, Fall: Lea
 
 // Where each banner's painted season name sits, so it stays in view when the
 // wide banner crops the image (tuned so the word stays in view from phones to wide screens)
+// Phones: zoom in so the artwork fills the banner. The Winter image has wide
+// empty margins above and below its artwork, which looked odd on a phone.
+const mobileZoom = { Winter: "scale-[1.4] sm:scale-100" };
+
 const titlePosition = { Winter: "43%", Spring: "14%", Summer: "27%", Fall: "24%" };
 
 export default function Seasonal() {
@@ -74,6 +78,7 @@ export default function Seasonal() {
           objectPosition={`center ${titlePosition[selected] || "20%"}`}
           showTitle={false}
           height="h-32 sm:h-44"
+          imageClassName={mobileZoom[selected] || ""}
         />
 
         <div className="container-page pt-4 sm:pt-6">
