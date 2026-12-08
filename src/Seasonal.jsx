@@ -1,15 +1,15 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
-import { Snowflake, Flower2, Sun, Leaf, Plus, ChevronRight } from "lucide-react";
+import { Snowflake, Flower2, Sun, Leaf, Plus } from "lucide-react";
 import { db } from "./firebase";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import PageBanner from "./PageBanner";
 import ProductGrid from "./ProductGrid";
 import EmptyIcon from "./EmptyIcon";
+import GroupedProducts, { SortToggle, groupByCategory } from "./GroupedProducts";
 import { seasonOrder, getCurrentSeason } from "./seasons";
-import categories from "./categories";
 
 // Season images
 import winterImg from "./assets/winter.webp";
@@ -30,28 +30,12 @@ const seasonIcons = { Winter: Snowflake, Spring: Flower2, Summer: Sun, Fall: Lea
 // wide banner crops the image (Winter's word is in the middle, the rest near the top)
 const titlePosition = { Winter: "46%", Spring: "20%", Summer: "20%", Fall: "20%" };
 
-const SORTS = [
-  { id: "category", label: "By category" },
-  { id: "top", label: "Top rated" },
-  { id: "new", label: "Newest" },
-];
-
-function slugifyCategory(category) {
-  return category
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)+/g, "");
-}
-
-const secs = (t) => t?.seconds || 0;
-
 export default function Seasonal() {
   const [seasonalProducts, setSeasonalProducts] = useState({});
   const [loading, setLoading] = useState(true);
   const currentSeason = getCurrentSeason();
   const [selected, setSelected] = useState(currentSeason);
   const [sort, setSort] = useState("category");
-  const [activeCat, setActiveCat] = useState(null);
   // Current season first, then the rest in calendar order
   const tabs = [currentSeason, ...seasonOrder.filter((s) => s !== currentSeason)];
 
@@ -76,68 +60,7 @@ export default function Seasonal() {
 
   const list = seasonalProducts[selected] || [];
   const isNow = selected === currentSeason;
-
-  // Group by category, in the site's usual category order; A to Z within each
-  const groups = useMemo(() => {
-    const rank = (c) => {
-      const i = categories.indexOf(c);
-      return i === -1 ? categories.length : i;
-    };
-    const out = [];
-    [...list]
-      .sort((a, b) => rank(a.category) - rank(b.category) || (a.name || "").localeCompare(b.name || ""))
-      .forEach((p) => {
-        const cat = categories.includes(p.category) ? p.category : "Other";
-        const last = out[out.length - 1];
-        if (last && last.category === cat) last.products.push(p);
-        else out.push({ category: cat, products: [p] });
-      });
-    return out;
-  }, [list]);
-
-  // Flat lists for the other sorts
-  const flat = useMemo(() => {
-    if (sort === "top") {
-      // Rated products first (best average, then most reviews), then the rest A to Z
-      return [...list].sort((a, b) => {
-        const ar = a.reviewCount ? a.avgRating || 0 : -1;
-        const br = b.reviewCount ? b.avgRating || 0 : -1;
-        return br - ar || (b.reviewCount || 0) - (a.reviewCount || 0) || (a.name || "").localeCompare(b.name || "");
-      });
-    }
-    return [...list].sort((a, b) => secs(b.createdAt) - secs(a.createdAt));
-  }, [list, sort]);
-
-  // Highlight the category bar chip for the section being looked at
-  useEffect(() => {
-    if (sort !== "category" || !groups.length) return;
-    setActiveCat(groups[0].category);
-    const els = groups.map((g) => document.getElementById(`season-${slugifyCategory(g.category)}`)).filter(Boolean);
-    const io = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActiveCat(visible[0].target.dataset.category);
-      },
-      // A band near the top of the screen, just under the sticky bars
-      { rootMargin: "-140px 0px -60% 0px" }
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [groups, sort]);
-
-  // Keep the highlighted chip visible in the (sideways-scrolling) category bar
-  useEffect(() => {
-    if (!activeCat) return;
-    document
-      .getElementById(`season-chip-${slugifyCategory(activeCat)}`)
-      ?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
-  }, [activeCat]);
-
-  const jumpTo = (cat) => {
-    setActiveCat(cat);
-    document.getElementById(`season-${slugifyCategory(cat)}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
+  const categoryCount = groupByCategory(list).length;
   const SeasonIcon = seasonIcons[selected];
 
   return (
@@ -202,54 +125,21 @@ export default function Seasonal() {
                   <>
                     {" "}
                     · {list.length} product{list.length === 1 ? "" : "s"}
-                    {groups.length > 1 && ` in ${groups.length} categories`}
+                    {categoryCount > 1 && ` in ${categoryCount} categories`}
                   </>
                 )}
               </p>
             </div>
-            {!loading && list.length > 1 && (
-              <div className="inline-flex self-start sm:self-auto p-1 rounded-full bg-cream-100 shrink-0" role="tablist" aria-label="Sort">
-                {SORTS.map((o) => (
-                  <button
-                    key={o.id}
-                    role="tab"
-                    aria-selected={sort === o.id}
-                    onClick={() => setSort(o.id)}
-                    className={`h-8 px-3 sm:px-3.5 rounded-full text-[13px] sm:text-sm font-semibold transition ${
-                      sort === o.id ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink"
-                    }`}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-            )}
+            {!loading && list.length > 1 && <SortToggle value={sort} onChange={setSort} />}
           </div>
         </div>
 
-        {/* Category bar: jump to a category (sticks under the navbar) */}
-        {!loading && sort === "category" && groups.length > 1 && (
-          <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-16 z-30 mt-3 sm:mt-4 bg-cream/90 backdrop-blur border-b border-cream-200/70">
-            <div className="container-page flex gap-2 overflow-x-auto no-scrollbar py-2 sm:py-2.5">
-              {groups.map((g) => (
-                <button
-                  key={g.category}
-                  id={`season-chip-${slugifyCategory(g.category)}`}
-                  onClick={() => jumpTo(g.category)}
-                  className={`chip shrink-0 ${activeCat === g.category ? "chip-active" : ""}`}
-                >
-                  {g.category}
-                  <span className={activeCat === g.category ? "text-white/70" : "text-ink-faint"}>{g.products.length}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="container-page pt-4 sm:pt-6 pb-6">
-          {loading ? (
+        {loading ? (
+          <div className="container-page pt-4 sm:pt-6 pb-6">
             <ProductGrid products={[]} loading />
-          ) : !list.length ? (
+          </div>
+        ) : !list.length ? (
+          <div className="container-page pt-4 sm:pt-6 pb-6">
             <div className="card p-8 sm:p-10 text-center max-w-lg mx-auto">
               <EmptyIcon icon={SeasonIcon} />
               <h2 className="font-display text-xl font-semibold">No {selected.toLowerCase()} products yet</h2>
@@ -260,36 +150,10 @@ export default function Seasonal() {
                 <Plus className="w-4 h-4" /> Add a product
               </Link>
             </div>
-          ) : sort === "category" ? (
-            <div className="space-y-8 sm:space-y-12">
-              {groups.map((g, i) => (
-                <section
-                  key={g.category}
-                  id={`season-${slugifyCategory(g.category)}`}
-                  data-category={g.category}
-                  className="scroll-mt-32 lg:scroll-mt-36"
-                  aria-labelledby={`season-h-${i}`}
-                >
-                  <div className="flex items-baseline justify-between gap-3 mb-3">
-                    <h2 id={`season-h-${i}`} className="section-title">
-                      {g.category}{" "}
-                      <span className="text-ink-faint font-sans text-base font-medium">{g.products.length}</span>
-                    </h2>
-                    <Link
-                      to={`/category/${slugifyCategory(g.category)}`}
-                      className="inline-flex items-center text-sm font-semibold text-brand-800 hover:underline shrink-0"
-                    >
-                      All {g.category.toLowerCase()} <ChevronRight className="w-4 h-4" />
-                    </Link>
-                  </div>
-                  <ProductGrid products={g.products} priorityCount={i === 0 ? 4 : 0} hideSeason />
-                </section>
-              ))}
-            </div>
-          ) : (
-            <ProductGrid products={flat} hideSeason />
-          )}
-        </div>
+          </div>
+        ) : (
+          <GroupedProducts key={selected} products={list} sort={sort} idPrefix="season" />
+        )}
       </main>
       <Footer />
     </div>
