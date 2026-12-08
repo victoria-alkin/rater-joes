@@ -38,8 +38,13 @@ import "yet-another-react-lightbox/styles.css";
 import EmptyIcon from "./EmptyIcon";
 import { MentionInput, ProductMentionText, addTag, tagsInText, removeTagText } from "./ProductMentions";
 
-// How many of the newest comments to show before "View all"
-const COMMENT_PREVIEW = 2;
+// Comments start collapsed to a one-line "View N comments" link (no comment
+// box either), so more posts fit on screen. Opening a post's comments shows
+// them all plus the box to write one.
+function openComments(setExpandedPosts, postId, focus) {
+  setExpandedPosts((p) => ({ ...p, [postId]: true }));
+  if (focus) setTimeout(() => document.getElementById(`comment-input-${postId}`)?.focus(), 50);
+}
 
 function formatTimestamp(timestamp) {
   if (!timestamp) return "";
@@ -670,8 +675,7 @@ export default function ChatBoard() {
             {posts.map((post) => {
               const postComments = comments[post.id] || [];
               const expanded = !!expandedPosts[post.id];
-              const shownComments = expanded ? postComments : postComments.slice(-COMMENT_PREVIEW);
-              const hiddenCount = postComments.length - shownComments.length;
+              const shownComments = expanded ? postComments : [];
               const postLikes = likes[post.id] || [];
               const liked = !!user && postLikes.includes(user.uid);
               const likerNames = postLikes.map((uid) => likerName(uid, likerNicknames));
@@ -756,11 +760,16 @@ export default function ChatBoard() {
                       <span className="sr-only">likes</span>
                     </button>
                     <button
-                      onClick={() => setExpandedPosts((p) => ({ ...p, [post.id]: !expanded }))}
-                      className="btn btn-sm h-9 px-3 text-ink-muted hover:bg-cream-100"
+                      onClick={() =>
+                        expanded
+                          ? setExpandedPosts((p) => ({ ...p, [post.id]: false }))
+                          : openComments(setExpandedPosts, post.id, !!user)
+                      }
+                      className={`btn btn-sm h-9 px-3 hover:bg-cream-100 ${expanded ? "text-brand-700" : "text-ink-muted"}`}
+                      aria-expanded={expanded}
                     >
                       <MessageCircle className="w-[18px] h-[18px]" />
-                      {postComments.length > 0 && postComments.length}
+                      {postComments.length > 0 ? postComments.length : user ? <span className="text-sm">Comment</span> : null}
                       <span className="sr-only">comments</span>
                     </button>
                   </div>
@@ -769,16 +778,16 @@ export default function ChatBoard() {
                   )}
 
                   {/* Comments */}
-                  {(postComments.length > 0 || expanded) && (
+                  {!expanded && postComments.length > 0 && (
+                    <button
+                      onClick={() => openComments(setExpandedPosts, post.id, false)}
+                      className="mt-1 text-sm font-semibold text-ink-muted hover:text-ink"
+                    >
+                      View {postComments.length === 1 ? "1 comment" : `${postComments.length} comments`}
+                    </button>
+                  )}
+                  {expanded && postComments.length > 0 && (
                     <div className="mt-3 pt-3 border-t border-cream-100 space-y-3">
-                      {hiddenCount > 0 && (
-                        <button
-                          onClick={() => setExpandedPosts((p) => ({ ...p, [post.id]: true }))}
-                          className="text-sm font-semibold text-ink-muted hover:text-ink"
-                        >
-                          View all {postComments.length} comments
-                        </button>
-                      )}
 
                       {shownComments.map((comment) => {
                         const key = `${post.id}-${comment.id}`;
@@ -833,19 +842,17 @@ export default function ChatBoard() {
                         );
                       })}
 
-                      {expanded && postComments.length > COMMENT_PREVIEW && (
-                        <button
-                          onClick={() => setExpandedPosts((p) => ({ ...p, [post.id]: false }))}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-ink-faint hover:text-ink"
-                        >
-                          <ChevronDown className="w-3.5 h-3.5 rotate-180" /> Show fewer
-                        </button>
-                      )}
+                      <button
+                        onClick={() => setExpandedPosts((p) => ({ ...p, [post.id]: false }))}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-ink-faint hover:text-ink"
+                      >
+                        <ChevronDown className="w-3.5 h-3.5 rotate-180" /> Hide comments
+                      </button>
                     </div>
                   )}
 
                   {/* Comment composer */}
-                  {user ? (
+                  {user && expanded ? (
                     <div className="mt-3 space-y-2">
                       <TagChips
                         products={commentTaggedProducts[post.id] || []}
@@ -875,6 +882,7 @@ export default function ChatBoard() {
                         <Avatar name={myName || user.email} size="w-8 h-8 text-xs" />
                         <div className="relative flex-1">
                           <MentionInput
+                            id={`comment-input-${post.id}`}
                             type="text"
                             placeholder="Write a comment…"
                             value={commentInputs[post.id] || ""}
