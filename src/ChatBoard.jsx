@@ -7,6 +7,7 @@ import {
   ImagePlus,
   Tag,
   Send,
+  Reply,
   Trash2,
   ChevronDown,
   ChevronRight,
@@ -723,7 +724,7 @@ export default function ChatBoard() {
                             <MentionInput
                               id={`comment-input-${post.id}`}
                               type="text"
-                              placeholder={target ? `Reply to ${target.name}…` : "Write a comment…"}
+                              placeholder={target ? `Reply to ${target.name}…` : "Comment on this post…"}
                               onKeyDown={(e) => {
                                 if (e.key === "Escape" && target) setReplyTarget((prev) => ({ ...prev, [post.id]: null }));
                               }}
@@ -1222,18 +1223,34 @@ export default function ChatBoard() {
                         {postLikes.length > 0 && postLikes.length}
                         <span className="sr-only">likes</span>
                       </button>
+                      {/* Show/hide the comments */}
+                      {postComments.length > 0 && (
+                        <button
+                          onClick={() =>
+                            expanded
+                              ? setExpandedPosts((p) => ({ ...p, [post.id]: false }))
+                              : openComments(setExpandedPosts, post.id, false)
+                          }
+                          className={`btn btn-sm h-9 px-2.5 hover:bg-cream-100 ${expanded ? "text-brand-700" : "text-ink-muted"}`}
+                          aria-expanded={expanded}
+                          title={expanded ? "Hide comments" : "Show comments"}
+                        >
+                          <MessageCircle className="w-[18px] h-[18px]" />
+                          {postComments.length}
+                          <span className="sr-only">comments</span>
+                        </button>
+                      )}
+                      {/* Reply to the post itself (Reply under a comment answers that comment) */}
                       <button
-                        onClick={() =>
-                          expanded
-                            ? setExpandedPosts((p) => ({ ...p, [post.id]: false }))
-                            : openComments(setExpandedPosts, post.id, !!user)
-                        }
-                        className={`btn btn-sm h-9 px-2.5 hover:bg-cream-100 ${expanded ? "text-brand-700" : "text-ink-muted"}`}
-                        aria-expanded={expanded}
+                        onClick={() => {
+                          if (!user) return navigate("/login");
+                          setReplyTarget((prev) => ({ ...prev, [post.id]: null }));
+                          openComments(setExpandedPosts, post.id, true);
+                        }}
+                        className="btn btn-sm h-9 px-2.5 text-ink-muted hover:bg-cream-100"
                       >
-                        <MessageCircle className="w-[18px] h-[18px]" />
-                        {postComments.length > 0 ? postComments.length : <span className="text-sm">Comment</span>}
-                        <span className="sr-only">comments</span>
+                        <Reply className="w-[18px] h-[18px]" />
+                        <span className="text-sm">Reply</span>
                       </button>
                       <button
                         onClick={() => sharePost(post)}

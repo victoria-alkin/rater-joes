@@ -6,7 +6,7 @@ import { db } from './firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import Navbar from './Navbar';
 import Footer from './Footer';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Heart, ChevronRight, BookOpen, ChefHat, ShoppingBasket } from "lucide-react";
 
 export default function MyListsPage() {
@@ -14,7 +14,11 @@ export default function MyListsPage() {
   const [products, setProducts] = useState([]);
   const [recipes, setRecipes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('products');
+  // Tab comes from the address (/my-lists?tab=recipes), so the profile menu's
+  // "My saved recipes" link opens the right one, even from this page
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'recipes' ? 'recipes' : 'products';
+  const setTab = (t) => setSearchParams(t === 'recipes' ? { tab: 'recipes' } : {}, { replace: true });
 
   useEffect(() => {
     if (!user) return;

@@ -9,7 +9,7 @@ import PageBanner from "./PageBanner";
 import ProductGrid from "./ProductGrid";
 import EmptyIcon from "./EmptyIcon";
 import GroupedProducts, { SortToggle, groupByCategory } from "./GroupedProducts";
-import newArrivalsHeader from "./assets/category-banners/newarrivals.webp";
+import newArrivalsHeader from "./assets/new-arrivals-banner.webp";
 
 // Products marked "New" stay here for 6 months after they're added (newUntil)
 export default function NewArrivals() {
@@ -46,8 +46,10 @@ export default function NewArrivals() {
           image={newArrivalsHeader}
           title="New arrivals"
           subtitle="The latest products added to Rater Joe's"
-          objectPosition="center 40%"
+          objectPosition="center"
           showTitle={false}
+          // Very wide artwork: short on phones so "NEW ARRIVALS" isn't cropped off the sides
+          height="h-20 sm:h-32 lg:h-40 xl:h-44"
         />
 
         {/* Intro + sort */}

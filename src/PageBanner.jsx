@@ -39,13 +39,15 @@ export default function PageBanner({
       {showTitle && <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />}
       {back && (
         <div className="absolute inset-x-0 top-0 z-10">
-          <div className="container-page pt-3 sm:pt-5">
+          {/* Phones: a small round arrow in the corner, so it doesn't cover the artwork's title */}
+          <div className="container-page pt-2 pl-2 sm:pt-5 sm:pl-4">
             <Link
               to="/"
               onClick={goBack}
-              className="inline-flex items-center gap-1 h-8 pl-1.5 pr-3 rounded-full bg-black/35 backdrop-blur text-white text-sm font-medium hover:bg-black/50"
+              aria-label="Back"
+              className="inline-flex items-center justify-center gap-1 h-7 w-7 sm:h-8 sm:w-auto sm:pl-1.5 sm:pr-3 rounded-full bg-black/35 backdrop-blur text-white text-sm font-medium hover:bg-black/50"
             >
-              <ChevronLeft className="w-4 h-4" /> Back
+              <ChevronLeft className="w-4 h-4" /> <span className="hidden sm:inline">Back</span>
             </Link>
           </div>
         </div>
@@ -60,11 +62,12 @@ export default function PageBanner({
         {addLink && (
           <Link
             to={addLink}
-            className="btn h-10 w-10 px-0 sm:w-auto sm:px-4 bg-white text-brand-800 hover:bg-brand-50 shrink-0"
+            // Phones have "Add" in the bottom bar, so this only shows on larger screens
+            className="btn hidden sm:inline-flex h-10 px-4 bg-white text-brand-800 hover:bg-brand-50 shrink-0"
             aria-label="Add new item"
           >
             <Plus className="w-5 h-5" />
-            <span className="hidden sm:inline">Add item</span>
+            <span>Add item</span>
           </Link>
         )}
       </div>

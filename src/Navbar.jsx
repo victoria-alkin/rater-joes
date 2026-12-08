@@ -13,6 +13,7 @@ import {
   Flame,
   MessageCircle,
   Heart,
+  BookOpen,
   Mail,
   ShieldCheck,
   LogOut,
@@ -189,6 +190,7 @@ export default function Navbar() {
                     <div className="font-semibold truncate">{displayName}</div>
                   </div>
                   <MenuItem to="/my-lists" icon={Heart}>My saved products</MenuItem>
+                  <MenuItem to="/my-lists?tab=recipes" icon={BookOpen}>My saved recipes</MenuItem>
                   <MenuItem to="/contact" icon={Mail}>Contact</MenuItem>
                   {isAdmin && (
                     <>
@@ -291,6 +293,7 @@ export default function Navbar() {
 
               <div className="card divide-y divide-cream-100 overflow-hidden">
                 {user && <SheetLink to="/my-lists" icon={Heart}>My saved products</SheetLink>}
+                {user && <SheetLink to="/my-lists?tab=recipes" icon={BookOpen}>My saved recipes</SheetLink>}
                 {moreLinks.map((l) => (
                   <SheetLink key={l.to} to={l.to} icon={l.icon}>{l.label}</SheetLink>
                 ))}
