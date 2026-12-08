@@ -35,9 +35,9 @@ import drinksThumb from "./assets/category-banners/drinks-thumb.webp"
 import deliHeader from "./assets/category-banners/deli-header.webp"
 import deliFooter from  "./assets/category-banners/deli-footer.webp"
 import deliThumb from "./assets/category-banners/deli-thumb.webp"
-import pantryHeader from "./assets/category-banners/pantry-header.webp"
+import pantryHeader from "./assets/category-banners/pantry-header-retouched.webp"
 import pantryFooter from "./assets/category-banners/pantry-footer-retouched.webp"
-import pantryThumb from "./assets/category-banners/pantry-thumb.webp"
+import pantryThumb from "./assets/category-banners/pantry-thumb-retouched.webp"
 import meatandseafoodHeader from "./assets/category-banners/meatandseafood-header.webp"
 import meatandseafoodFooter from "./assets/category-banners/meatandseafood-footer.webp"
 import meatandseafoodThumb from "./assets/category-banners/meatandseafood-thumb.webp"
@@ -115,6 +115,7 @@ const categoryAssets = {
   },
   "Pantry": {
     headerImage: pantryHeader,
+    headerPosition: "center 56%", // keep the "Pantry" lettering in frame
     footerImage: pantryFooter,
     thumbnailImage: pantryThumb,
   },

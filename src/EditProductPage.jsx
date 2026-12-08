@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import { CheckCircle2, ChevronLeft, Home } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
@@ -42,7 +43,7 @@ export default function EditProductPage() {
 
   const handleSave = async (message) => {
     setSuccessMessage(message);
-    // Optionally, you can scroll to the top or focus the message
+    window.scrollTo({ top: 0, behavior: "instant" });
   };
 
   const handleCancel = () => {
@@ -73,10 +74,25 @@ export default function EditProductPage() {
       <Navbar />
       <main className="flex-grow max-w-4xl mx-auto px-4 py-10">
         <div className="bg-white rounded-lg shadow-lg p-6">
-          <h1 className="text-2xl font-bold mb-6">Edit Product: {product.name}</h1>
+          {!successMessage && <h1 className="text-2xl font-bold mb-6">Edit Product: {product.name}</h1>}
           {successMessage ? (
-            <div className="mb-4 p-4 bg-green-100 text-green-800 rounded text-center font-semibold">
-              {successMessage}
+            // Sent: say what happens next and offer a way onward
+            <div className="text-center py-4">
+              <span className="w-14 h-14 rounded-full bg-green-50 text-green-700 flex items-center justify-center mx-auto mb-3">
+                <CheckCircle2 className="w-8 h-8" />
+              </span>
+              <h2 className="font-display text-2xl font-semibold">Thanks! Your edit was sent</h2>
+              <p className="text-ink-muted mt-1 max-w-sm mx-auto">
+                An admin will review it, and it will show on the product page once approved.
+              </p>
+              <div className="flex flex-col sm:flex-row justify-center gap-2 mt-6">
+                <Link to={`/products/${id}`} className="btn-primary h-11 px-6">
+                  <ChevronLeft className="w-4 h-4" /> Back to {product.name}
+                </Link>
+                <Link to="/" className="btn-secondary h-11 px-6">
+                  <Home className="w-4 h-4" /> Home
+                </Link>
+              </div>
             </div>
           ) : (
             <EditProductForm
