@@ -12,7 +12,7 @@ import GroupedProducts, { SortToggle, groupByCategory } from "./GroupedProducts"
 import { seasonOrder, getCurrentSeason } from "./seasons";
 
 // Season images
-import winterImg from "./assets/winter.webp";
+import winterImg from "./assets/winter2.webp";
 import springImg from "./assets/spring2.webp";
 import summerImg from "./assets/summer.webp";
 import fallImg from "./assets/fall.webp";
@@ -28,7 +28,7 @@ const seasonIcons = { Winter: Snowflake, Spring: Flower2, Summer: Sun, Fall: Lea
 
 // Where each banner's painted season name sits, so it stays in view when the
 // wide banner crops the image (tuned so the word stays in view from phones to wide screens)
-const titlePosition = { Winter: "46%", Spring: "14%", Summer: "27%", Fall: "24%" };
+const titlePosition = { Winter: "43%", Spring: "14%", Summer: "27%", Fall: "24%" };
 
 export default function Seasonal() {
   const [seasonalProducts, setSeasonalProducts] = useState({});
