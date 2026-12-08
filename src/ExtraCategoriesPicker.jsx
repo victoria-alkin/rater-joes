@@ -11,7 +11,7 @@ export default function ExtraCategoriesPicker({ primary, value, onChange }) {
         Also show in <span className="font-normal text-ink-faint">(optional)</span>
       </div>
       <p className="text-xs text-ink-muted mt-0.5 mb-2">
-        If it fits more than one aisle, pick the others too, e.g. hummus in both Deli and Sauces, Dips, and Spreads.
+        If it fits more than one aisle, pick the others too.
       </p>
       <div className="flex flex-wrap gap-1.5">
         {options.map((c) => {
