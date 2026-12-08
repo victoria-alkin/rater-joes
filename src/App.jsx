@@ -16,6 +16,9 @@ import categories from "./categories";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import groceriesImage from "./assets/groceries3.webp";
+// Same artwork with a narrower middle gap and no empty strip at the bottom,
+// so the shorter desktop hero still shows produce above and below the box
+import groceriesDesktopImage from "./assets/groceries3-desktop.webp";
 import ProductCard from "./ProductCard";
 import NewActivityWindow from "./NewActivityWindow";
 import usePageTracking from "./usePageTracking";
@@ -134,12 +137,12 @@ export default function App() {
       <main className="flex-grow">
         {/* ───── Hero (desktop: original centered-box design) ───── */}
         <section
-          className="hidden lg:block relative bg-cover bg-center bg-no-repeat h-[20rem]"
-          style={{ backgroundImage: `url(${groceriesImage})` }}
+          className="hidden lg:block relative bg-cover bg-center bg-no-repeat h-[17rem]"
+          style={{ backgroundImage: `url(${groceriesDesktopImage})` }}
         >
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="bg-rose-800/80 w-[75%] max-w-5xl text-white text-center px-10 py-8 rounded shadow-lg">
-              <h2 className="text-4xl font-bold mb-4">Explore Trader Joe's Reviews</h2>
+            <div className="bg-rose-800/80 w-[75%] max-w-5xl text-white text-center px-10 py-6 rounded shadow-lg">
+              <h2 className="text-4xl font-bold mb-2">Explore Trader Joe's Reviews</h2>
               <p className="text-lg mb-4">
                 Find the top-rated products and share your own feedback with the community.
               </p>
@@ -149,7 +152,7 @@ export default function App() {
                     const searchSection = document.getElementById("search-section");
                     if (searchSection) searchSection.scrollIntoView({ behavior: "smooth" });
                   }}
-                  className="inline-block px-6 py-3 bg-rose-900 rounded text-white hover:bg-red-700"
+                  className="inline-block px-6 py-2.5 bg-rose-900 rounded text-white hover:bg-red-700"
                 >
                   Browse
                 </button>
@@ -157,7 +160,7 @@ export default function App() {
                 <div>
                   <Link
                     to="/login"
-                    className="inline-block px-6 py-3 bg-rose-900 rounded text-white hover:bg-red-700"
+                    className="inline-block px-6 py-2.5 bg-rose-900 rounded text-white hover:bg-red-700"
                   >
                     Log In
                   </Link>
