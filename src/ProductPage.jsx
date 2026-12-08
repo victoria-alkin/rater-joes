@@ -432,13 +432,26 @@ export default function ProductPage() {
 
       <main className="flex-grow">
         <div className="container-page pt-3 sm:pt-6 pb-6 max-w-5xl">
-          {/* Back to Category */}
-          {fromCategory && (
+          {/* Back: to the category page they came from; otherwise to the
+              previous page on this site; from a shared link, to the product's
+              main category */}
+          {(fromCategory || product?.category) && (
             <Link
-              to={`/category/${slugifyCategory(fromCategory)}`}
+              to={`/category/${slugifyCategory(fromCategory || product.category)}`}
+              onClick={(e) => {
+                if (!fromCategory && window.history.state?.idx > 0) {
+                  e.preventDefault();
+                  navigate(-1);
+                }
+              }}
               className="inline-flex items-center gap-1 h-8 pl-1.5 pr-3 mb-3 rounded-full bg-white border border-cream-200 text-sm font-medium text-ink-muted hover:text-ink"
             >
-              <ChevronLeft className="w-4 h-4" /> {fromCategory}
+              <ChevronLeft className="w-4 h-4" />
+              {fromCategory
+                ? `Back to ${fromCategory}`
+                : window.history.state?.idx > 0
+                ? "Back"
+                : `Back to ${product.category}`}
             </Link>
           )}
 
