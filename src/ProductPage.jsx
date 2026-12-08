@@ -441,7 +441,9 @@ export default function ProductPage() {
             </Link>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-10 items-start">
+          {/* Desktop: the photo column is at most ~62% of the screen height wide, so
+              on shorter screens the reviews start peeking in without scrolling */}
+          <div className="grid grid-cols-1 md:grid-cols-[min(calc(50%-1.25rem),62vh)_minmax(0,1fr)] gap-5 md:gap-10 items-start">
             {/* ───── Gallery ───── */}
             <div className="-mx-4 sm:mx-0 md:sticky md:top-24">
               <div className="relative sm:rounded-2xl overflow-hidden bg-cream-100 sm:shadow-card product-gallery">
@@ -639,7 +641,7 @@ export default function ProductPage() {
           </div>
 
           {/* ───── Reviews ───── */}
-          <section id="reviews" className="mt-10 sm:mt-14 scroll-mt-20">
+          <section id="reviews" className="mt-10 scroll-mt-20">
             <div className="grid grid-cols-1 lg:grid-cols-[17rem_minmax(0,1fr)] gap-5 lg:gap-10 items-start">
               {/* Summary: average and how the ratings break down */}
               <aside className="lg:sticky lg:top-24">
