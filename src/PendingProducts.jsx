@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { notify } from "./feedback";
+import { notify, confirmDialog } from "./feedback";
 import {
   collection,
   query,
@@ -8,7 +8,8 @@ import {
   doc,
   updateDoc,
   getDocs,
-  getDoc
+  getDoc,
+  serverTimestamp
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
@@ -59,13 +60,37 @@ export default function PendingProducts() {
     if (!user || !isAdmin) return;
     const q = query(collection(db, "product_edits"), where("approved", "==", false));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const list = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data(), type: "edit" })).filter((x) => !x.rejected);
+      const list = snapshot.docs
+        .map((doc) => ({ id: doc.id, ...doc.data(), type: "edit" }))
+        .filter((x) => !x.rejected)
+        // Oldest first, so several edits of one product read in the order they were made
+        .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
       setEditProposals(list);
     });
     return () => unsubscribe();
   }, [user, isAdmin]);
 
+  // When one product has several edits, applying an older one after a newer
+  // one replaces the newer changes (including photos). Dec 2026: the
+  // Gingerbread House Kit lost its photos this way. Ask before doing that.
+  const newerAppliedEdit = async (edit) => {
+    const snap = await getDocs(query(collection(db, "product_edits"), where("productId", "==", edit.productId)));
+    const mine = edit.createdAt?.seconds || 0;
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .find((e) => e.id !== edit.id && e.approved === true && !e.rejected && (e.createdAt?.seconds || 0) > mine);
+  };
+
   const approveEdit = async (edit) => {
+    const newer = await newerAppliedEdit(edit).catch(() => null);
+    if (
+      newer &&
+      !(await confirmDialog("Apply this older edit?", {
+        detail: `A newer edit of "${edit.name}" (submitted ${newer.createdAt?.toDate?.().toLocaleString() || "later"}) was already applied. Applying this older one will replace it, including its photos. You probably want "Discard" instead.`,
+      }))
+    )
+      return;
+
     const refToProduct = doc(db, "products", edit.productId);
     const existingSnap = await getDoc(refToProduct);
   
@@ -97,7 +122,7 @@ export default function PendingProducts() {
       };
       await updateDoc(refToProduct, updatePayload);
 
-      await updateDoc(doc(db, "product_edits", edit.id), { approved: true });
+      await updateDoc(doc(db, "product_edits", edit.id), { approved: true, appliedAt: serverTimestamp() });
 
       notify("Edit applied!");
       setEditProposals((prev) => prev.filter((e) => e.id !== edit.id));
@@ -212,6 +237,18 @@ export default function PendingProducts() {
                 >
                   <h2 className="text-xl font-semibold">{item.name}</h2>
                   <p className="text-sm text-gray-500">{item.category}</p>
+                  {(() => {
+                    const same = editProposals.filter((e) => e.productId === item.productId);
+                    if (same.length < 2) return null;
+                    const n = same.indexOf(item) + 1;
+                    return (
+                      <p className="text-sm rounded-lg bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2">
+                        This product has {same.length} pending edits; this is edit {n} of {same.length}
+                        {n < same.length ? " (older)" : " (newest)"}. Approving one replaces the product's details
+                        and photos, so approve only the version you want and discard the rest.
+                      </p>
+                    );
+                  })()}
                   {item.seasonal && item.season && (
                     <p className="text-sm italic text-green-700">
                       Seasonal: {item.season}
