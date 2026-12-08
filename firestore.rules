@@ -111,6 +111,19 @@ service cloud.firestore {
       }
     }
 
+    // Contact form messages: anyone can send one (signed in or not); only
+    // admins can read, mark as read or delete them (admin Messages page)
+    match /contact_messages/{messageId} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'message', 'createdAt', 'emailed', 'read', 'userId'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        && request.resource.data.message is string && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 5000
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.read == false;
+      allow read, update, delete: if isAdmin();
+    }
+
     // Catch-all fallback
     match /{document=**} {
       allow read: if false;

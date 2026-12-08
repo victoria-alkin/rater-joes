@@ -47,6 +47,7 @@ const adminLinks = [
   { to: "/pending-review-images", label: "Pending Review Images" },
   { to: "/pending-recipes", label: "Pending Recipes" },
   { to: "/admin/deleted", label: "Recently Deleted" },
+  { to: "/admin/messages", label: "Messages" },
 ];
 
 function Avatar({ letter, className = "" }) {

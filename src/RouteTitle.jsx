@@ -22,6 +22,7 @@ const TITLES = {
   "/pending-recipes": "Pending recipes",
   "/pending-review-images": "Pending review photos",
   "/admin/deleted": "Recently deleted",
+  "/admin/messages": "Messages",
 };
 
 function titleFor(pathname) {
