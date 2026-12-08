@@ -178,11 +178,9 @@ export default function PhotoPicker({ files, onChange, max = 8, label = "Add pho
             <ClipboardPaste className="w-4 h-4" /> Paste photo
           </button>
         )}
-        <p className="text-xs text-ink-faint">
-          {files.length > 0
-            ? "The first photo is the cover. Tap a photo to preview it."
-            : <span className="hidden sm:inline">Or paste a copied photo with Ctrl+V (Cmd+V on a Mac).</span>}
-        </p>
+        {files.length > 0 && (
+          <p className="text-xs text-ink-faint">The first photo is the cover. Tap a photo to preview it.</p>
+        )}
       </div>
 
       <Lightbox

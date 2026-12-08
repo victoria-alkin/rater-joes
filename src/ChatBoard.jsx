@@ -986,7 +986,7 @@ export default function ChatBoard() {
                       type="button"
                       onClick={() => composerRef.current?.querySelector("input[type=file]")?.click()}
                       className="btn-ghost btn-sm h-9"
-                      title="Add a photo, or paste one (Ctrl+V)"
+                      title="Add a photo"
                     >
                       <ImagePlus className="w-4 h-4" /> Photo
                     </button>

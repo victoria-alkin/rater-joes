@@ -223,7 +223,7 @@ export default function ReviewForm({ onSubmit, openSignal = 0, hideWhenClosed = 
                 )
               )}
             </div>
-            <p className="text-xs text-ink-faint mt-1.5">You can also paste photos. They appear after a quick moderator check.</p>
+            <p className="text-xs text-ink-faint mt-1.5">Photos appear after a quick moderator check.</p>
           </div>
 
           <label className="flex items-center gap-2.5 text-sm cursor-pointer select-none">
