@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import lazyWithReload from "./lazyWithReload";
 import ErrorBoundary from "./ErrorBoundary";
+import RouteTitle from "./RouteTitle";
 import './index.css'
 import { AuthProvider } from "./AuthContext";
 import { HelmetProvider } from "react-helmet-async";
@@ -52,6 +53,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <HelmetProvider>
       <AuthProvider>
         <BrowserRouter>
+          <RouteTitle />
           <RouteErrorBoundary>
           <Suspense fallback={<Loader />}>
             <Routes>

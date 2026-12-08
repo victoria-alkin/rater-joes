@@ -1,6 +1,7 @@
 import { useParams, Link, useNavigate } from "react-router-dom";
 import EmptyIcon from "./EmptyIcon";
 import { useEffect, useState } from "react";
+import { Helmet } from "react-helmet-async";
 import { Search, Plus, ChevronLeft, ShoppingBasket } from "lucide-react";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
@@ -103,6 +104,9 @@ export default function CategoryPage() {
 
   return (
     <div className="page">
+      <Helmet>
+        <title>{displayCategory}</title>
+      </Helmet>
       <Navbar />
 
       <main className="flex-grow">
