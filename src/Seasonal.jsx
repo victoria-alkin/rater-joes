@@ -27,8 +27,8 @@ const seasonImages = {
 const seasonIcons = { Winter: Snowflake, Spring: Flower2, Summer: Sun, Fall: Leaf };
 
 // Where each banner's painted season name sits, so it stays in view when the
-// wide banner crops the image (Winter's word is in the middle, the rest near the top)
-const titlePosition = { Winter: "46%", Spring: "20%", Summer: "20%", Fall: "20%" };
+// wide banner crops the image (tuned so the word stays in view from phones to wide screens)
+const titlePosition = { Winter: "46%", Spring: "14%", Summer: "27%", Fall: "24%" };
 
 export default function Seasonal() {
   const [seasonalProducts, setSeasonalProducts] = useState({});
@@ -73,6 +73,7 @@ export default function Seasonal() {
           subtitle={isNow ? "In stores now, for a limited time" : "Limited-time seasonal favorites"}
           objectPosition={`center ${titlePosition[selected] || "20%"}`}
           showTitle={false}
+          height="h-32 sm:h-44"
         />
 
         <div className="container-page pt-4 sm:pt-6">

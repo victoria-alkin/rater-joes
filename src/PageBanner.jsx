@@ -12,6 +12,7 @@ export default function PageBanner({
   objectPosition = "center",
   addLink = "/add-item",
   showTitle = true, // false when the artwork already has the title painted in
+  height = "h-40 sm:h-60",
   back = true,
 }) {
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ export default function PageBanner({
   };
 
   return (
-    <section className="relative h-40 sm:h-60 overflow-hidden bg-brand-800">
+    <section className={`relative ${height} overflow-hidden bg-brand-800`}>
       {image && (
         <img
           src={image}
