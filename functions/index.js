@@ -266,3 +266,32 @@ exports.notifyEditApproved = onDocumentUpdated("product_edits/{editId}", async (
     `edit_approved_${event.params.editId}`
   );
 });
+
+// ───────────────────────── Card-sized photos ─────────────────────────
+const { syncCardImage } = require("./cardImages");
+
+exports.productCardImage = onDocumentWritten(
+  { document: "products/{productId}", memory: "512MiB" },
+  async (event) => {
+    const after = event.data?.after;
+    if (!after?.exists) return;
+    try {
+      await syncCardImage(after.ref, after.data());
+    } catch (err) {
+      logger.error("productCardImage failed", { id: event.params.productId, err: err.message });
+    }
+  }
+);
+
+exports.recipeCardImage = onDocumentWritten(
+  { document: "recipes/{recipeId}", memory: "512MiB" },
+  async (event) => {
+    const after = event.data?.after;
+    if (!after?.exists) return;
+    try {
+      await syncCardImage(after.ref, after.data());
+    } catch (err) {
+      logger.error("recipeCardImage failed", { id: event.params.recipeId, err: err.message });
+    }
+  }
+);

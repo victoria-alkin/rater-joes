@@ -48,6 +48,7 @@ export default function ProductGrid({
           image={product.image}
           images={product.images}
           thumbnailUrls={product.thumbnailUrls}
+          cardImage={product.cardImage}
           description={product.description}
           avgRating={product.avgRating}
           reviewCount={product.reviewCount}

@@ -63,6 +63,7 @@ export default function MoreInCategory({ category, excludeId }) {
               image={p.image}
               images={p.images}
               thumbnailUrls={p.thumbnailUrls}
+              cardImage={p.cardImage}
               description={p.description}
               avgRating={p.avgRating}
               reviewCount={p.reviewCount}

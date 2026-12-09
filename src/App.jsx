@@ -33,6 +33,8 @@ function slugifyCategory(category) {
 
 // Background color of the hero artwork, so the mobile hero blends into it
 const HERO_CREAM = "#f6eed8";
+// Transparent 1x1 GIF: what the phone/tablet hero images load on desktop
+const BLANK_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 // Mobile produce strip crop: the image is pinned to the right edge (bread bag,
 // broccoli, grapefruit side), scaled so the strip shows the band from ~10% to
 // ~38% of the image height (the fruit in the top row).
@@ -206,13 +208,17 @@ export default function App() {
             </div>
           </div>
           <div className="relative h-[120px] overflow-hidden -mt-3">
-            <img
-              src={groceriesImage}
-              alt=""
-              className="absolute right-0 w-auto max-w-none"
-              style={{ height: HERO_STRIP_SCALE, top: HERO_STRIP_TOP }}
-              fetchpriority="high"
-            />
+            <picture>
+              {/* Desktop never shows this strip: a 1px blank there, so it isn't downloaded */}
+              <source media="(min-width: 1024px)" srcSet={BLANK_PIXEL} />
+              <img
+                src={groceriesImage}
+                alt=""
+                className="absolute right-0 w-auto max-w-none"
+                style={{ height: HERO_STRIP_SCALE, top: HERO_STRIP_TOP }}
+                fetchpriority="high"
+              />
+            </picture>
             {/* Soften the top edge into the cream background */}
             <div
               className="absolute inset-x-0 top-0 h-8"
@@ -223,11 +229,14 @@ export default function App() {
 
         {/* ───── Hero (tablets) ───── */}
         <section className="hidden sm:block lg:hidden relative overflow-hidden">
-          <img
-            src={groceriesImage}
-            alt=""
-            className="absolute inset-0 w-full h-full object-cover"
-          />
+          <picture>
+            <source media="(min-width: 1024px)" srcSet={BLANK_PIXEL} />
+            <img
+              src={groceriesImage}
+              alt=""
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          </picture>
           <div className="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/60 to-brand-900/30" />
           <div className="relative container-page pt-10 pb-14 sm:pt-14 sm:pb-20 text-white">
             <h1 className="font-display text-[2rem] leading-[1.1] sm:text-5xl font-semibold max-w-xl">

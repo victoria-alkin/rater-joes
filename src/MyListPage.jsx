@@ -8,6 +8,7 @@ import Navbar from './Navbar';
 import Footer from './Footer';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Heart, ChevronRight, BookOpen, ChefHat, ShoppingBasket } from "lucide-react";
+import { cardImageUrl } from "./utils/cardImage";
 
 export default function MyListsPage() {
   const { user } = useAuth();
@@ -122,9 +123,7 @@ export default function MyListsPage() {
           <ul className="space-y-3">
             {list.map((item) => {
               const isProduct = tab === "products";
-              const img = isProduct
-                ? item.thumbnailUrls?.[0] || item.images?.[0] || item.image
-                : item.thumbnailUrls?.[0] || item.images?.[0];
+              const img = cardImageUrl(item);
               return (
                 <li key={item.id}>
                   <Link

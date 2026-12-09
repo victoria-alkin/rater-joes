@@ -11,6 +11,7 @@ import recipesHeader from "./assets/recipes-header_v2.webp";
 import recipesFooter from "./assets/recipes-footer.webp"
 import recipeCategories from "./recipeCategories";
 import { BannerBackLink } from "./BackLink";
+import { cardImageUrl } from "./utils/cardImage";
 
 export default function RecipesPage() {
   const [recipes, setRecipes] = useState([]);
@@ -162,7 +163,7 @@ export default function RecipesPage() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 mt-5">
               {filteredRecipes.map((recipe, recipeIdx) => {
-                const cover = recipe.thumbnailUrls?.[0] || recipe.images?.[0];
+                const cover = cardImageUrl(recipe);
                 return (
                   <article
                     key={recipe.id}

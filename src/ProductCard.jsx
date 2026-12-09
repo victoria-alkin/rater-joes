@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Star, Image as ImageIcon } from "lucide-react";
 import LazyImage from "./LazyImage";
+import { cardImageUrl } from "./utils/cardImage";
 
 export const seasonStyles = {
   Winter: { bg: "bg-sky-100", text: "text-sky-800" },
@@ -13,7 +14,7 @@ export default function ProductCard({
   name,
   image,
   images,
-  thumbnailUrls,
+  cardImage,
   description,
   productId,
   avgRating,
@@ -28,11 +29,8 @@ export default function ProductCard({
   const hasRating = typeof reviewCount === "number" && reviewCount > 0;
   const averageRating = hasRating ? Number(avgRating).toFixed(1) : null;
 
-  const fullImage = images?.length ? images[0] : image;
-  const displayThumbnail = thumbnailUrls?.length ? thumbnailUrls[0] : null;
-  // Prefer the pre-generated thumbnail on cards. Fall back to the full image
-  // only if a thumbnail wasn't generated (older products).
-  const cardImage = displayThumbnail || fullImage;
+  // Small card-sized copy when it's current, otherwise the full photo
+  const cardSrc = cardImageUrl({ images, image, cardImage });
 
   const style = seasonStyles[season] || {};
   const isNew = newUntil && new Date() < new Date(newUntil);
@@ -46,9 +44,9 @@ export default function ProductCard({
       className={`group relative flex flex-col card overflow-hidden transition duration-200 active:scale-[0.98] sm:hover:-translate-y-0.5 sm:hover:shadow-lift ${className}`}
     >
       <div className="relative aspect-square w-full overflow-hidden bg-cream-100">
-        {cardImage ? (
+        {cardSrc ? (
           <LazyImage
-            src={cardImage}
+            src={cardSrc}
             alt={name}
             className="w-full h-full object-cover transition-transform duration-300 sm:group-hover:scale-[1.03]"
             priority={priority}

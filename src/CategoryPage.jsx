@@ -187,6 +187,7 @@ export default function CategoryPage() {
                   image={product.image}
                   images={product.images}
                   thumbnailUrls={product.thumbnailUrls}
+                  cardImage={product.cardImage}
                   description={product.description}
                   avgRating={product.avgRating}
                   reviewCount={product.reviewCount}

@@ -16,6 +16,7 @@ import Footer from './Footer';
 import { Link } from 'react-router-dom';
 import BackLink from './BackLink';
 import { Flame, Star, BookOpen, ChevronRight, Trophy } from "lucide-react";
+import { cardImageUrl } from "./utils/cardImage";
 
 const WINDOW_DAYS = 14;
 // If fewer than this many products are trending, add all-time favorites below
@@ -94,7 +95,7 @@ function ProductRow({ product, rank, eager, children }) {
       >
         <div className="relative shrink-0">
           <img
-            src={product.thumbnailUrls?.[0] || product.images?.[0] || product.image || ''}
+            src={cardImageUrl(product) || ''}
             alt=""
             loading={eager ? 'eager' : 'lazy'}
             className="w-16 h-16 sm:w-20 sm:h-20 object-cover rounded-xl bg-cream-100"

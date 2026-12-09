@@ -46,6 +46,7 @@ import LazyImage from "./LazyImage";
 import EmptyIcon from "./EmptyIcon";
 import { parseRecipeText } from "./recipeText";
 import { MentionInput, ProductMentionText, addTag, tagsInText } from "./ProductMentions";
+import { cardImageUrl } from "./utils/cardImage";
 
 function UniversalWhatsappShareButton({ url }) {
   const handleClick = (e) => {
@@ -485,7 +486,7 @@ export default function RecipeDetailPage() {
               </h2>
               <div className="flex flex-wrap gap-2">
                 {taggedProducts.map((p) => {
-                  const thumb = p.thumbnailUrls?.[0] || p.images?.[0] || p.image;
+                  const thumb = cardImageUrl(p);
                   return (
                     <Link
                       key={p.id}

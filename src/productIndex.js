@@ -3,6 +3,7 @@
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "./firebase";
 import { productCategories } from "./categories";
+import { cardImageUrl } from "./utils/cardImage";
 
 /** Lowercase, drop apostrophes, collapse everything else to single spaces. */
 export const norm = (s) => (s || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -21,7 +22,7 @@ export function loadProducts() {
               name: p.name,
               category: p.category,
               categories: productCategories(p),
-              thumb: p.thumbnailUrls?.[0] || p.images?.[0] || p.image || null,
+              thumb: cardImageUrl(p),
             };
           })
           .filter((p) => p.name)
