@@ -288,24 +288,40 @@ export default function ChatBoard() {
     }
   }, [highlightedPostId, posts, visibleCount]);
 
-  useEffect(() => {
-    const unsubscribers = [];
+  // Live comments and likes for each post, and likes for each comment.
+  // Listeners are added once per post/comment and removed when it's gone,
+  // rather than all being rebuilt whenever anything changes (which re-read
+  // every post's data on each new comment).
+  const postListeners = useRef(new Map()); // postId -> [unsub, unsub]
+  const commentLikeListeners = useRef(new Map()); // "postId/commentId" -> unsub
+  useEffect(
+    () => () => {
+      postListeners.current.forEach((subs) => subs.forEach((u) => u()));
+      postListeners.current.clear();
+      commentLikeListeners.current.forEach((u) => u());
+      commentLikeListeners.current.clear();
+    },
+    []
+  );
 
+  useEffect(() => {
+    const live = new Set(posts.map((p) => p.id));
+    for (const [id, subs] of postListeners.current) {
+      if (!live.has(id)) {
+        subs.forEach((u) => u());
+        postListeners.current.delete(id);
+      }
+    }
     posts.forEach((post) => {
-      const commentQuery = query(
-        collection(db, "chat_posts", post.id, "comments"),
-        orderBy("createdAt", "asc")
-      );
-      unsubscribers.push(
+      if (postListeners.current.has(post.id)) return;
+      const commentQuery = query(collection(db, "chat_posts", post.id, "comments"), orderBy("createdAt", "asc"));
+      postListeners.current.set(post.id, [
         onSnapshot(commentQuery, (snapshot) => {
           setComments((prev) => ({
             ...prev,
             [post.id]: snapshot.docs.map((d) => ({ id: d.id, ...d.data() })),
           }));
-        })
-      );
-
-      unsubscribers.push(
+        }),
         onSnapshot(collection(db, "chat_posts", post.id, "likes"), (snapshot) => {
           setLikes((prev) => ({ ...prev, [post.id]: snapshot.docs.map((d) => d.id) }));
           const names = {};
@@ -313,21 +329,21 @@ export default function ChatBoard() {
             if (d.data().nickname) names[d.id] = d.data().nickname;
           });
           setLikerNicknames((prev) => ({ ...prev, ...names }));
-        })
-      );
+        }),
+      ]);
     });
-
-    return () => unsubscribers.forEach((u) => u());
   }, [posts]);
 
-  // Comment like listeners
   useEffect(() => {
-    const unsubscribers = [];
+    const live = new Set();
     Object.entries(comments).forEach(([postId, commentList]) => {
       commentList.forEach((comment) => {
-        const commentLikesRef = collection(db, "chat_posts", postId, "comments", comment.id, "likes");
-        unsubscribers.push(
-          onSnapshot(commentLikesRef, (snapshot) => {
+        const key = `${postId}/${comment.id}`;
+        live.add(key);
+        if (commentLikeListeners.current.has(key)) return;
+        commentLikeListeners.current.set(
+          key,
+          onSnapshot(collection(db, "chat_posts", postId, "comments", comment.id, "likes"), (snapshot) => {
             setCommentLikes((prev) => ({
               ...prev,
               [`${postId}-${comment.id}`]: snapshot.docs.map((d) => d.id),
@@ -341,7 +357,12 @@ export default function ChatBoard() {
         );
       });
     });
-    return () => unsubscribers.forEach((u) => u());
+    for (const [key, unsub] of commentLikeListeners.current) {
+      if (!live.has(key)) {
+        unsub();
+        commentLikeListeners.current.delete(key);
+      }
+    }
   }, [comments]);
 
   // Approved products (with thumbnails), shared with the navbar search
@@ -1226,7 +1247,7 @@ export default function ChatBoard() {
                       >
                         <Heart className={`w-[18px] h-[18px] transition-transform active:scale-125 ${liked ? "fill-brand-600 text-brand-600" : ""}`} />
                         {postLikes.length > 0 && postLikes.length}
-                        <span className="sr-only">likes</span>
+                        <span className="sr-only">{postLikes.length === 1 ? "like" : "likes"}</span>
                       </button>
                       {/* Show/hide the comments */}
                       {postComments.length > 0 && (
@@ -1242,7 +1263,7 @@ export default function ChatBoard() {
                         >
                           <MessageCircle className="w-[18px] h-[18px]" />
                           {postComments.length}
-                          <span className="sr-only">comments</span>
+                          <span className="sr-only">{postComments.length === 1 ? "comment" : "comments"}</span>
                         </button>
                       )}
                       {/* Reply to the post itself (Reply under a comment answers that comment) */}
