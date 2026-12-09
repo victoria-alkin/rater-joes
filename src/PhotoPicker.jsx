@@ -1,5 +1,6 @@
-// Tappable photo tiles with previews, used by the Add Item and Submit Recipe
-// forms. Holds a plain array of File objects (first = cover photo).
+// Tappable photo tiles with previews, used by the Add Item, Edit Product and
+// Submit Recipe forms. Holds a plain array (first = cover photo) of File
+// objects for new photos and/or URL strings for photos already saved.
 //
 //   <PhotoPicker files={photos} onChange={setPhotos} />
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -19,9 +20,13 @@ export default function PhotoPicker({ files, onChange, max = 8, label = "Add pho
   const [cropIndex, setCropIndex] = useState(null);
   const [cropper, setCropper] = useState(null);
 
-  // Preview URLs, released when the files change
-  const urls = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
-  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
+  // Preview URLs (saved photos use their own URL), released when the files change
+  const urls = useMemo(() => files.map((f) => (typeof f === "string" ? f : URL.createObjectURL(f))), [files]);
+  useEffect(
+    () => () => urls.forEach((u, i) => typeof files[i] !== "string" && URL.revokeObjectURL(u)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [urls]
+  );
 
   const [converting, setConverting] = useState(false);
 
@@ -83,15 +88,31 @@ export default function PhotoPicker({ files, onChange, max = 8, label = "Add pho
   const saveCrop = () => {
     if (!cropper || cropIndex == null) return;
     const original = files[cropIndex];
-    cropper.getCroppedCanvas().toBlob((blob) => {
+    const saved = typeof original === "string"; // cropping a saved photo makes a new file
+    const type = saved ? "image/jpeg" : original.type;
+    const name = saved ? `photo-${Date.now()}.jpg` : original.name;
+    let canvas;
+    try {
+      canvas = cropper.getCroppedCanvas();
+    } catch {
+      canvas = null;
+    }
+    if (!canvas) {
+      notify("Sorry, that photo couldn't be cropped.", "error");
+      setCropIndex(null);
+      return;
+    }
+    canvas.toBlob((blob) => {
       if (blob) {
         const next = [...files];
-        next[cropIndex] = new File([blob], original.name, { type: blob.type });
+        next[cropIndex] = new File([blob], name, { type: blob.type });
         onChange(next);
+      } else {
+        notify("Sorry, that photo couldn't be cropped.", "error");
       }
       setCropIndex(null);
       setCropper(null);
-    }, original.type);
+    }, type, 0.92);
   };
 
   const ctrl =
@@ -119,9 +140,15 @@ export default function PhotoPicker({ files, onChange, max = 8, label = "Add pho
               <X className="w-4 h-4" />
             </button>
             <div className="absolute bottom-1.5 inset-x-1.5 flex justify-between">
-              <button type="button" onClick={() => setCropIndex(i)} className={ctrl} aria-label="Crop or rotate photo">
-                <Crop className="w-3.5 h-3.5" />
-              </button>
+              {/* Saved photos can't be cropped here (storage doesn't allow the
+                  browser to read them back); new ones can */}
+              {typeof file === "string" ? (
+                <span />
+              ) : (
+                <button type="button" onClick={() => setCropIndex(i)} className={ctrl} aria-label="Crop or rotate photo">
+                  <Crop className="w-3.5 h-3.5" />
+                </button>
+              )}
               {files.length > 1 && (
                 <span className="flex gap-1">
                   {i > 0 && (

@@ -66,7 +66,7 @@ export default function EditProductPage() {
         <main className="flex-grow flex items-center justify-center">
           <div className="text-center">
             <div className="w-8 h-8 rounded-full border-[3px] border-brand-100 border-t-brand-800 animate-spin mx-auto mb-4" />
-            <p className="text-lg font-semibold">Loading product...</p>
+            <p className="text-ink-muted">Loading…</p>
           </div>
         </main>
         <Footer />
@@ -81,12 +81,19 @@ export default function EditProductPage() {
   return (
     <div className="page">
       <Navbar />
-      <main className="flex-grow max-w-4xl mx-auto px-4 py-10">
-        <div className="bg-white rounded-lg shadow-lg p-6">
-          {!successMessage && <h1 className="text-2xl font-bold mb-6">Edit Product: {product.name}</h1>}
+      <main className="flex-grow w-full max-w-2xl mx-auto px-4 py-6 sm:py-10">
+        <div>
+          {!successMessage && (
+            <div className="mb-5">
+              <h1 className="page-title">Suggest an edit</h1>
+              <p className="text-ink-muted mt-1">
+                Fix or improve <span className="font-semibold text-ink">{product.name}</span>. An admin reviews changes before they go live.
+              </p>
+            </div>
+          )}
           {successMessage ? (
             // Sent: say what happens next and offer a way onward
-            <div className="text-center py-4">
+            <div className="card text-center px-6 py-8">
               <span className="w-14 h-14 rounded-full bg-green-50 text-green-700 flex items-center justify-center mx-auto mb-3">
                 <CheckCircle2 className="w-8 h-8" />
               </span>
