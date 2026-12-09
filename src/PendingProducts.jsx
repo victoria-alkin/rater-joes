@@ -13,7 +13,9 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import { Check, Trash2, ExternalLink, ArrowRight, Inbox } from "lucide-react";
+import EmptyIcon from "./EmptyIcon";
 import { softReject, purgeExpiredOnce } from "./adminTrash";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
@@ -70,6 +72,18 @@ export default function PendingProducts() {
     });
     return () => unsubscribe();
   }, [user, isAdmin]);
+
+  // The current version of each product that has a pending edit, to show
+  // what the edit changes
+  const [currentById, setCurrentById] = useState({});
+  useEffect(() => {
+    const ids = [...new Set(editProposals.map((e) => e.productId))].filter((id) => id && !(id in currentById));
+    if (!ids.length) return;
+    Promise.all(ids.map((id) => getDoc(doc(db, "products", id)).then((d) => [id, d.exists() ? d.data() : null])))
+      .then((entries) => setCurrentById((prev) => ({ ...prev, ...Object.fromEntries(entries) })))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editProposals]);
 
   // When one product has several edits, applying an older one after a newer
   // one replaces the newer changes (including photos). Dec 2026: the
@@ -150,7 +164,13 @@ export default function PendingProducts() {
   };
 
   const approveProduct = async (id) => {
-    await updateDoc(doc(db, "products", id), { approved: true });
+    try {
+      await updateDoc(doc(db, "products", id), { approved: true });
+      notify("Approved! It's now live.");
+    } catch (err) {
+      console.error("Failed to approve product:", err);
+      notify("Sorry, that didn't work.", "error");
+    }
   };
 
   const rejectProduct = async (id) => {
@@ -164,146 +184,224 @@ export default function PendingProducts() {
   };
 
   if (!user || !isAdmin) {
-    return <p className="text-center mt-10 text-red-600">Access denied</p>;
+    return null; // redirected home above
   }
+
+  const nothing = !newProducts.length && !editProposals.length;
 
   return (
     <div className="page">
       <Navbar />
 
-      <main className="flex-grow max-w-4xl mx-auto px-4 py-10">
-        <h1 className="text-3xl font-bold mb-6">Pending Product Submissions</h1>
+      <main className="flex-grow w-full max-w-3xl mx-auto px-4 py-6 sm:py-10">
+        <h1 className="page-title">Pending products</h1>
+        <p className="text-ink-muted mt-1">New products and suggested edits waiting for your review.</p>
+
+        {nothing && (
+          <div className="card p-8 text-center mt-6">
+            <EmptyIcon icon={Inbox} />
+            <p className="text-ink-muted">All caught up. Nothing is waiting for review.</p>
+          </div>
+        )}
 
         {newProducts.length > 0 && (
-          <section className="mb-10">
-            <h2 className="text-xl font-semibold mb-4">New Products</h2>
-            <div className="space-y-6">
+          <section className="mt-6">
+            <h2 className="section-title mb-3">
+              New products <span className="text-ink-faint font-sans text-base font-medium">{newProducts.length}</span>
+            </h2>
+            <div className="space-y-4">
               {newProducts.map((item) => (
-                <div
-                  key={item.id}
-                  className="border rounded-lg p-4 bg-white shadow space-y-2"
-                >
-                  <h2 className="text-xl font-semibold">{item.name}</h2>
-                  <p className="text-sm text-gray-500">{productCategories(item).join(" · ")}</p>
-                  {item.seasonal && item.season && (
-                    <p className="text-sm italic text-green-700">
-                      Seasonal: {item.season}
-                    </p>
-                  )}
-                  <p className="text-sm">{item.description}</p>
-
-                  {/* ✅ Show multiple images if available */}
-                  {item.images?.length > 0 ? (
-                    <div className="flex gap-2 overflow-x-auto pt-2">
-                      {item.images.map((url, index) => (
-                        <img
-                          key={index}
-                          src={url}
-                          alt={`${item.name} ${index + 1}`}
-                          className="w-40 h-32 object-cover rounded"
-                        />
-                      ))}
-                    </div>
-                  ) : item.image ? (
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      className="w-full h-40 object-cover rounded"
-                    />
-                  ) : null}
-
-                  <div className="flex gap-3 pt-2">
-                    <button
-                      onClick={() => approveProduct(item.id)}
-                      className="btn-primary"
-                    >
-                      Approve
+                <article key={item.id} className="card p-4 sm:p-5">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-brand-700">
+                    {productCategories(item).join(" · ")}
+                  </div>
+                  <h3 className="font-display text-xl font-semibold mt-0.5">{item.name}</h3>
+                  <Submitted by={item.addedBy} at={item.createdAt} />
+                  <Labels item={item} />
+                  {item.description && <p className="text-[15px] mt-2">{item.description}</p>}
+                  <Photos urls={item.images?.length ? item.images : item.image ? [item.image] : []} name={item.name} />
+                  <div className="flex gap-2 mt-4">
+                    <button onClick={() => approveProduct(item.id)} className="btn-primary h-10 px-5">
+                      <Check className="w-4 h-4" /> Approve
                     </button>
-                    <button
-                      onClick={() => rejectProduct(item.id)}
-                      className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
-                    >
-                      Delete
+                    <button onClick={() => rejectProduct(item.id)} className="btn-secondary h-10 text-red-700">
+                      <Trash2 className="w-4 h-4" /> Delete
                     </button>
                   </div>
-                </div>
+                </article>
               ))}
             </div>
           </section>
         )}
 
         {editProposals.length > 0 && (
-          <section>
-            <h2 className="text-xl font-semibold mb-4">Proposed Edits</h2>
-            <div className="space-y-6">
-              {editProposals.map((item) => (
-                <div
-                  key={item.id}
-                  className="border rounded-lg p-4 bg-white shadow space-y-2"
-                >
-                  <h2 className="text-xl font-semibold">{item.name}</h2>
-                  <p className="text-sm text-gray-500">{productCategories(item).join(" · ")}</p>
-                  {(() => {
-                    const same = editProposals.filter((e) => e.productId === item.productId);
-                    if (same.length < 2) return null;
-                    const n = same.indexOf(item) + 1;
-                    return (
-                      <p className="text-sm rounded-lg bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2">
+          <section className="mt-8">
+            <h2 className="section-title mb-3">
+              Suggested edits <span className="text-ink-faint font-sans text-base font-medium">{editProposals.length}</span>
+            </h2>
+            <div className="space-y-4">
+              {editProposals.map((item) => {
+                const current = currentById[item.productId];
+                const same = editProposals.filter((e) => e.productId === item.productId);
+                const n = same.indexOf(item) + 1;
+                return (
+                  <article key={item.id} className="card p-4 sm:p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="font-display text-xl font-semibold">{current?.name || item.name}</h3>
+                        <Submitted by={item.editedBy} at={item.createdAt} />
+                      </div>
+                      <Link
+                        to={`/products/${item.productId}`}
+                        target="_blank"
+                        className="btn-ghost btn-sm h-8 shrink-0 text-brand-800"
+                      >
+                        View product <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+
+                    {same.length > 1 && (
+                      <p className="text-sm rounded-lg bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2 mt-3">
                         This product has {same.length} pending edits; this is edit {n} of {same.length}
                         {n < same.length ? " (older)" : " (newest)"}. Approving one replaces the product's details
                         and photos, so approve only the version you want and discard the rest.
                       </p>
-                    );
-                  })()}
-                  {item.seasonal && item.season && (
-                    <p className="text-sm italic text-green-700">
-                      Seasonal: {item.season}
-                    </p>
-                  )}
-                  <p className="text-sm">{item.description}</p>
+                    )}
 
-                  {/* ✅ Show multiple images if available */}
-                  {item.images?.length > 0 ? (
-                    <div className="flex gap-2 overflow-x-auto pt-2">
-                      {item.images.map((url, index) => (
-                        <img
-                          key={index}
-                          src={url}
-                          alt={`${item.name} ${index + 1}`}
-                          className="w-40 h-32 object-cover rounded"
-                        />
-                      ))}
+                    {current === undefined ? (
+                      <p className="text-sm text-ink-muted mt-3">Loading the current version…</p>
+                    ) : current === null ? (
+                      <p className="text-sm text-red-700 mt-3">The product this edit is for no longer exists.</p>
+                    ) : (
+                      <Changes current={current} edit={item} />
+                    )}
+
+                    <div className="flex gap-2 mt-4">
+                      <button onClick={() => approveEdit(item)} className="btn-primary h-10 px-5">
+                        <Check className="w-4 h-4" /> Apply edit
+                      </button>
+                      <button onClick={() => rejectEdit(item.id)} className="btn-secondary h-10 text-red-700">
+                        <Trash2 className="w-4 h-4" /> Discard
+                      </button>
                     </div>
-                  ) : item.image ? (
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      className="w-full h-40 object-cover rounded"
-                    />
-                  ) : null}
-
-                  <div className="flex gap-3 pt-2">
-                    <button
-                      onClick={() => approveEdit(item)}
-                      className="btn-primary"
-                    >
-                      Apply Edit
-                    </button>
-                    <button
-                      onClick={() => rejectEdit(item.id)}
-                      className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
-                    >
-                      Discard
-                    </button>
-                  </div>
-                </div>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           </section>
         )}
       </main>
 
       <Footer />
+    </div>
+  );
+}
+
+function Submitted({ by, at }) {
+  const d = at?.toDate ? at.toDate() : null;
+  if (!by && !d) return null;
+  return (
+    <p className="text-xs text-ink-faint mt-0.5">
+      {by && <>From {by}</>}
+      {by && d && " · "}
+      {d && d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+    </p>
+  );
+}
+
+const isNewNow = (p) => !!p?.newUntil && new Date(p.newUntil) > new Date();
+
+function Labels({ item }) {
+  const tags = [];
+  if (isNewNow(item)) tags.push("New");
+  if (item.seasonal && item.season) tags.push(`Seasonal: ${item.season}`);
+  if (!tags.length) return null;
+  return (
+    <div className="flex gap-1.5 mt-2">
+      {tags.map((t) => (
+        <span key={t} className="px-2 py-0.5 rounded-full bg-cream-100 text-xs font-medium">
+          {t}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Photos({ urls, name, faded = false }) {
+  if (!urls?.length) return <p className="text-sm text-ink-faint mt-2">No photos</p>;
+  return (
+    <div className="flex gap-2 overflow-x-auto no-scrollbar mt-3">
+      {urls.map((url, i) => (
+        <a key={i} href={url} target="_blank" rel="noreferrer" className="shrink-0">
+          <img
+            src={url}
+            alt={`${name} ${i + 1}`}
+            loading="lazy"
+            className={`w-24 h-24 sm:w-28 sm:h-28 object-cover rounded-xl border border-cream-200 ${faded ? "opacity-60" : ""}`}
+          />
+        </a>
+      ))}
+    </div>
+  );
+}
+
+// Side-by-side of only the fields the edit changes
+function Changes({ current, edit }) {
+  const rows = [];
+  const text = (v) => (v || "").trim();
+  if (text(edit.name) !== text(current.name)) rows.push(["Name", current.name, edit.name]);
+  const catsBefore = productCategories(current).join(" · ");
+  const catsAfter = productCategories(edit).join(" · ");
+  if (catsBefore !== catsAfter) rows.push(["Categories", catsBefore, catsAfter]);
+  if (text(edit.description) !== text(current.description))
+    rows.push(["Description", current.description || "(none)", edit.description || "(none)"]);
+  const seasonOf = (p) => (p.seasonal && p.season ? p.season : "Not seasonal");
+  if (seasonOf(edit) !== seasonOf(current)) rows.push(["Seasonal", seasonOf(current), seasonOf(edit)]);
+  if (isNewNow(edit) !== isNewNow(current))
+    rows.push(["New badge", isNewNow(current) ? "On" : "Off", isNewNow(edit) ? "On" : "Off"]);
+
+  const before = current.images?.length ? current.images : current.image ? [current.image] : [];
+  const after = Array.isArray(edit.images) ? edit.images : before;
+  const added = after.filter((u) => !before.includes(u)).length;
+  const removed = before.filter((u) => !after.includes(u)).length;
+  const reordered = !added && !removed && after.join() !== before.join();
+  const photoNote = [
+    added && `${added} added`,
+    removed && `${removed} removed`,
+    reordered && "reordered",
+  ].filter(Boolean).join(", ");
+
+  if (!rows.length && !photoNote) {
+    return <p className="text-sm text-ink-muted mt-3">No changes from the current version.</p>;
+  }
+
+  return (
+    <div className="mt-3">
+      <div className="text-xs font-semibold uppercase tracking-wider text-ink-faint mb-2">What changed</div>
+      <dl className="rounded-xl border border-cream-200 divide-y divide-cream-100 text-sm">
+        {rows.map(([label, a, b]) => (
+          <div key={label} className="p-3 sm:grid sm:grid-cols-[7rem_1fr] sm:gap-3">
+            <dt className="font-semibold">{label}</dt>
+            <dd className="mt-1 sm:mt-0 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span className="line-through text-ink-faint">{a}</span>
+              <ArrowRight className="w-3.5 h-3.5 text-ink-faint self-center" />
+              <span className="font-medium text-green-800">{b}</span>
+            </dd>
+          </div>
+        ))}
+        {photoNote && (
+          <div className="p-3 sm:grid sm:grid-cols-[7rem_1fr] sm:gap-3">
+            <dt className="font-semibold">Photos</dt>
+            <dd className="mt-1 sm:mt-0">
+              <span className="text-green-800 font-medium">{photoNote}</span>
+              <div className="text-xs text-ink-faint mt-2">Now</div>
+              <Photos urls={before} name={current.name} faded />
+              <div className="text-xs text-ink-faint mt-2">After this edit</div>
+              <Photos urls={after} name={edit.name} />
+            </dd>
+          </div>
+        )}
+      </dl>
     </div>
   );
 }

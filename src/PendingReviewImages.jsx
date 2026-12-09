@@ -14,6 +14,8 @@ import { useNavigate } from "react-router-dom";
 import { softReject, purgeExpiredOnce } from "./adminTrash";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
+import { Inbox } from "lucide-react";
+import EmptyIcon from "./EmptyIcon";
 
 export default function PendingReviewImages() {
   const { user } = useAuth();
@@ -105,11 +107,15 @@ export default function PendingReviewImages() {
     <div className="page">
       <Navbar />
 
-      <main className="flex-grow max-w-4xl mx-auto px-4 py-10">
-        <h1 className="text-3xl font-bold mb-6">Review Images Pending Approval</h1>
+      <main className="flex-grow w-full max-w-3xl mx-auto px-4 py-6 sm:py-10">
+        <h1 className="page-title">Pending review photos</h1>
+        <p className="text-ink-muted mt-1 mb-6">Photos people added to their reviews, waiting for your review.</p>
 
         {pendingImages.length === 0 ? (
-          <p className="text-gray-500">No images awaiting moderation.</p>
+          <div className="card p-8 text-center mt-6">
+            <EmptyIcon icon={Inbox} />
+            <p className="text-ink-muted">All caught up. No photos are waiting for review.</p>
+          </div>
         ) : (
           <div className="grid sm:grid-cols-2 gap-6">
             {pendingImages.map((img) => (
