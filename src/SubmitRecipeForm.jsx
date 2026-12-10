@@ -141,7 +141,7 @@ export default function SubmitRecipeForm() {
       <div className="mb-2">
         <h1 className="page-title">Share a recipe</h1>
         <p className="text-ink-muted mt-1">
-          Show the community how you use your Trader Joe's favorites. Recipes are reviewed before they appear.
+          Show the community how you use your Trader Joe's favorites. It goes live as soon as you share it.
         </p>
       </div>
 

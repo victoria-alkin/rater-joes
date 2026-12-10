@@ -36,13 +36,14 @@ exports.aggregateProductRating = onDocumentWritten(
         reviewCount
       : 0;
 
-    await db.doc(`products/${productId}`).set(
-      {
-        avgRating,
-        reviewCount,
-      },
-      { merge: true }
-    );
+    // update(), not set(merge): when a product is deleted its reviews are
+    // deleted too, and set() would bring back an empty "ghost" product
+    try {
+      await db.doc(`products/${productId}`).update({ avgRating, reviewCount });
+    } catch (err) {
+      if (err.code === 5) return; // NOT_FOUND: product was deleted
+      throw err;
+    }
 
     logger.info("Updated product aggregates", {
       productId,

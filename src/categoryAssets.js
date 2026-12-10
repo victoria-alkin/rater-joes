@@ -139,7 +139,6 @@ const categoryAssets = {
   },
   "Skincare and Beauty": {
     headerImage: skincareHeader,
-    titleInImage: true, // the header already spells out the name
     footerImage: skincareFooter,
     thumbnailImage: skincareThumb,
   },

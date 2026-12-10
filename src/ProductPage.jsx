@@ -135,7 +135,8 @@ export default function ProductPage() {
       const docRef = doc(db, "products", id);
       const docSnap = await getDoc(docRef);
       
-      if (docSnap.exists()) {
+      // A record with no name is a leftover from a deleted product
+      if (docSnap.exists() && docSnap.data().name) {
         setProduct({ id: docSnap.id, ...docSnap.data() });
       } else {
         // Product doesn't exist, redirect to not found page

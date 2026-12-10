@@ -144,35 +144,22 @@ export default function App() {
           style={{ backgroundImage: `url(${groceriesDesktopImage})` }}
         >
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="bg-rose-800/80 w-[75%] max-w-5xl text-white text-center px-10 py-6 rounded shadow-lg">
-              <h2 className="text-4xl font-bold mb-2">Explore Trader Joe's Reviews</h2>
-              <p className="text-lg mb-4">
+            <div className="bg-rose-800/85 w-[75%] max-w-4xl text-white text-center px-10 py-6 rounded-2xl shadow-lg">
+              <h1 className="font-display text-[2.6rem] leading-tight font-semibold">Explore Trader Joe's reviews</h1>
+              <p className="text-lg text-white/90 mt-1">
                 Find the top-rated products and share your own feedback with the community.
               </p>
-              {user ? (
-                <button
-                  onClick={() => {
-                    const searchSection = document.getElementById("search-section");
-                    if (searchSection) searchSection.scrollIntoView({ behavior: "smooth" });
-                  }}
-                  className="inline-block px-6 py-2.5 bg-rose-900 rounded text-white hover:bg-red-700"
-                >
-                  Browse
-                </button>
-              ) : (
-                <div>
-                  <Link
-                    to="/login"
-                    className="inline-block px-6 py-2.5 bg-rose-900 rounded text-white hover:bg-red-700"
-                  >
-                    Log In
+              {!user && (
+                <div className="mt-4 flex items-center justify-center gap-4">
+                  <Link to="/login" className="btn h-11 px-6 bg-white text-brand-800 hover:bg-brand-50">
+                    Log in to review
                   </Link>
-                  <p className="mt-2 text-sm">
+                  <span className="text-sm text-white/85">
                     New here?{" "}
-                    <Link to="/login?mode=signup" className="font-semibold underline underline-offset-2 hover:no-underline">
+                    <Link to="/login?mode=signup" className="font-semibold text-white underline underline-offset-2 hover:no-underline">
                       Sign up
                     </Link>
-                  </p>
+                  </span>
                 </div>
               )}
             </div>

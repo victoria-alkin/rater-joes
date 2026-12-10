@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Send } from "lucide-react";
 import { notify } from "./feedback";
@@ -8,6 +8,7 @@ import emailjs from "emailjs-com";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
+import { Field } from "./FormBits";
 
 export default function Contact() {
   const [formData, setFormData] = useState({
@@ -18,7 +19,17 @@ export default function Contact() {
   // After sending: who it was from, for the "Message sent" screen
   const [sent, setSent] = useState(null);
   const [sending, setSending] = useState(false);
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
+
+  // Signed in: fill in their name and email (they can still change them)
+  useEffect(() => {
+    if (!user) return;
+    setFormData((f) => ({
+      ...f,
+      from_name: f.from_name || userProfile?.nickname || "",
+      from_email: f.from_email || user.email || "",
+    }));
+  }, [user, userProfile]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -59,7 +70,7 @@ export default function Contact() {
     setSending(false);
     if (emailed || saved) {
       setSent({ name: formData.from_name.trim(), email: formData.from_email.trim() });
-      setFormData({ from_name: "", from_email: "", message: "" });
+      setFormData((f) => ({ ...f, message: "" }));
       window.scrollTo({ top: 0, behavior: "instant" });
     } else {
       notify("Something went wrong. Try again later.", "error");
@@ -70,10 +81,10 @@ export default function Contact() {
     <div className="page">
       <Navbar />
 
-      <main className="flex-grow max-w-2xl mx-auto px-6 py-12 text-gray-800">
-        <h1 className="text-3xl font-bold mb-4">Contact Us</h1>
-        <p className="text-lg mb-6">
-          Have a question, suggestion, or just want to say hi? We'd love to hear from you!
+      <main className="flex-grow w-full max-w-2xl mx-auto px-4 py-6 sm:py-10">
+        <h1 className="page-title">Contact us</h1>
+        <p className="text-ink-muted mt-1 mb-5">
+          Have a question, a suggestion, or just want to say hi? We'd love to hear from you.
         </p>
 
         {sent ? (
@@ -102,39 +113,45 @@ export default function Contact() {
           </div>
         ) : (
         <form onSubmit={sendEmail} className="card p-5 sm:p-6 space-y-4">
-            <input
-              type="text"
-              name="from_name"
-              placeholder="Your Name"
-              value={formData.from_name}
-              onChange={handleChange}
-              className="field"
-              required
-            />
-            <input
-              type="email"
-              name="from_email"
-              placeholder="Your Email"
-              value={formData.from_email}
-              onChange={handleChange}
-              className="field"
-              required
-            />
-            <textarea
-              name="message"
-              rows="5"
-              maxLength={5000}
-              placeholder="Your Message"
-              value={formData.message}
-              onChange={handleChange}
-              className="field"
-              required
-            ></textarea>
-  
-            <button className="btn-primary" disabled={sending}>
-              {sending ? "Sending…" : "Send Message"}
+            <Field label="Your name" htmlFor="contact-name">
+              <input
+                id="contact-name"
+                type="text"
+                name="from_name"
+                autoComplete="name"
+                value={formData.from_name}
+                onChange={handleChange}
+                className="input"
+                required
+              />
+            </Field>
+            <Field label="Your email" htmlFor="contact-email">
+              <input
+                id="contact-email"
+                type="email"
+                name="from_email"
+                autoComplete="email"
+                value={formData.from_email}
+                onChange={handleChange}
+                className="input"
+                required
+              />
+            </Field>
+            <Field label="Message" htmlFor="contact-message">
+              <textarea
+                id="contact-message"
+                name="message"
+                rows="5"
+                maxLength={5000}
+                value={formData.message}
+                onChange={handleChange}
+                className="input h-auto py-3 min-h-[140px] resize-y"
+                required
+              ></textarea>
+            </Field>
+            <button className="btn-primary h-12 w-full sm:w-auto sm:px-8" disabled={sending}>
+              <Send className="w-4 h-4" /> {sending ? "Sending…" : "Send message"}
             </button>
-  
           </form>
         )}
       </main>

@@ -112,7 +112,14 @@ export default function CategoryPage() {
               style={assets.headerPosition ? { objectPosition: assets.headerPosition } : undefined}
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+          {/* Every header's artwork already spells out the category name, so the
+              page title is only for screen readers there; just a light shade
+              keeps the product count readable */}
+          <div
+            className={`absolute inset-0 bg-gradient-to-t ${
+              assets.headerImage ? "from-black/55 via-transparent to-transparent" : "from-black/70 via-black/25 to-transparent"
+            }`}
+          />
           <div className="relative container-page h-full flex flex-col justify-between py-3 sm:py-5 text-white">
             <Link
               to="/categories"
@@ -122,11 +129,11 @@ export default function CategoryPage() {
               <ChevronLeft className="w-4 h-4" /> Categories
             </Link>
             <div>
-              <h1 className={assets.titleInImage ? "sr-only" : "font-display text-3xl sm:text-5xl font-semibold leading-tight"}>
+              <h1 className={assets.headerImage ? "sr-only" : "font-display text-3xl sm:text-5xl font-semibold leading-tight"}>
                 {displayCategory}
               </h1>
               {!loading && (
-                <p className="text-sm text-white/80 mt-0.5">
+                <p className="text-sm font-medium text-white/90 mt-0.5 [text-shadow:0_1px_3px_rgba(0,0,0,0.7)]">
                   {products.length} product{products.length === 1 ? "" : "s"}
                 </p>
               )}
