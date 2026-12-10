@@ -9,6 +9,7 @@ import {
   collection,
   collectionGroup,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -32,6 +33,7 @@ import {
   CheckCheck,
   Inbox,
   Clock,
+  Check,
 } from "lucide-react";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
@@ -122,6 +124,7 @@ export default function AdminActivity() {
   const [busy, setBusy] = useState(null);
   const [pendingSuggestions, setPendingSuggestions] = useState(0);
   const [expanded, setExpanded] = useState({});
+  const [showChecked, setShowChecked] = useState({});
 
   useEffect(() => {
     if (!authReady) return;
@@ -161,6 +164,25 @@ export default function AdminActivity() {
   useEffect(() => {
     if (isAdmin) reload();
   }, [isAdmin, reload]);
+
+  // Tick off one item: saved on the item itself (adminChecked), so it stays
+  // ticked for every admin and on every device
+  const toggleChecked = async (kind, item) => {
+    const next = !item.data.adminChecked;
+    const patch = (on) =>
+      setData((d) => ({
+        ...d,
+        [kind]: d[kind].map((x) => (x.id === item.id ? { ...x, data: { ...x.data, adminChecked: on } } : x)),
+      }));
+    patch(next);
+    try {
+      await updateDoc(item.ref, next ? { adminChecked: true } : { adminChecked: deleteField() });
+    } catch (err) {
+      console.error("Couldn't mark as checked:", err);
+      patch(!next);
+      notify("Sorry, that didn't work.", "error");
+    }
+  };
 
   const drop = (kind, id) => setData((d) => ({ ...d, [kind]: d[kind].filter((x) => x.id !== id) }));
 
@@ -239,7 +261,11 @@ export default function AdminActivity() {
 
   if (!user || !isAdmin) return null;
 
-  const total = data ? SECTIONS.reduce((n, s) => n + data[s.kind].length, 0) : 0;
+  // Items not ticked off yet, and the ones that are
+  const todo = (kind) => data[kind].filter((x) => !x.data.adminChecked);
+  const done = (kind) => data[kind].filter((x) => x.data.adminChecked);
+  const total = data ? SECTIONS.reduce((n, s) => n + todo(s.kind).length, 0) : 0;
+  const doneTotal = data ? SECTIONS.reduce((n, s) => n + done(s.kind).length, 0) : 0;
   const sinceLabel = checkedAt ? `Since you last checked (${when(Timestamp.fromMillis(checkedAt))})` : "Since you last checked";
 
   return (
@@ -287,15 +313,19 @@ export default function AdminActivity() {
             {/* Summary */}
             <div className="card p-4 mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
               {total === 0 ? (
-                <span className="text-ink-muted text-sm">Nothing new.</span>
+                <span className="text-ink-muted text-sm">
+                  {doneTotal ? `Nothing left to check (${doneTotal} ticked off).` : "Nothing new."}
+                </span>
               ) : (
-                SECTIONS.filter((s) => data[s.kind].length).map((s) => (
-                  <a key={s.kind} href={`#new-${s.kind}`} className="inline-flex items-center gap-1.5 text-sm hover:underline">
-                    <s.icon className="w-4 h-4 text-brand-700" />
-                    <span className="font-semibold">{data[s.kind].length}</span>{" "}
-                    {data[s.kind].length === 1 ? s.one : s.many || s.label.toLowerCase()}
-                  </a>
-                ))
+                SECTIONS.filter((s) => todo(s.kind).length).map((s) => {
+                  const n = todo(s.kind).length;
+                  return (
+                    <a key={s.kind} href={`#new-${s.kind}`} className="inline-flex items-center gap-1.5 text-sm hover:underline">
+                      <s.icon className="w-4 h-4 text-brand-700" />
+                      <span className="font-semibold">{n}</span> {n === 1 ? s.one : s.many || s.label.toLowerCase()}
+                    </a>
+                  );
+                })
               )}
               <button onClick={markChecked} className="btn-primary btn-sm h-9 ml-auto">
                 <CheckCheck className="w-4 h-4" /> Mark all as checked
@@ -305,36 +335,69 @@ export default function AdminActivity() {
               <p className="text-sm text-amber-800 mt-3">Comments couldn't be loaded yet (their search index may still be building). Try again in a few minutes.</p>
             )}
 
-            {total === 0 && (
+            {total === 0 && !doneTotal && (
               <div className="card p-8 text-center mt-5">
                 <EmptyIcon icon={Inbox} />
                 <p className="text-ink-muted">All caught up. Nothing was added in this period.</p>
               </div>
             )}
 
-            {SECTIONS.map((s) =>
-              data[s.kind].length ? (
+            {SECTIONS.map((s) => {
+              const open = todo(s.kind);
+              const ticked = done(s.kind);
+              if (!open.length && !ticked.length) return null;
+              const list = [...open, ...(showChecked[s.kind] ? ticked : [])];
+              const shown = expanded[s.kind] ? list : list.slice(0, SHOW);
+              return (
                 <section key={s.kind} id={`new-${s.kind}`} className="mt-8 scroll-mt-24">
-                  <h2 className="section-title mb-3 flex items-center gap-2">
-                    <s.icon className="w-5 h-5 text-brand-700" /> {s.label}
-                    <span className="text-ink-faint font-sans text-base font-medium">{data[s.kind].length}</span>
-                  </h2>
-                  <div className="card divide-y divide-cream-100 overflow-hidden">
-                    {(expanded[s.kind] ? data[s.kind] : data[s.kind].slice(0, SHOW)).map((item) => (
-                      <Item key={item.id} kind={s.kind} item={item} names={data.names} busy={busy === item.id} onRemove={() => actions[s.kind](item)} />
-                    ))}
-                    {!expanded[s.kind] && data[s.kind].length > SHOW && (
+                  <div className="flex items-baseline justify-between gap-3 mb-3">
+                    <h2 className="section-title flex items-center gap-2">
+                      <s.icon className="w-5 h-5 text-brand-700" /> {s.label}
+                      <span className="text-ink-faint font-sans text-base font-medium">{open.length}</span>
+                    </h2>
+                    {ticked.length > 0 && (
                       <button
-                        onClick={() => setExpanded((e) => ({ ...e, [s.kind]: true }))}
-                        className="w-full py-3 text-sm font-semibold text-brand-800 hover:bg-cream"
+                        onClick={() => {
+                          // Checked items go after the rest, so open the whole list to show them
+                          if (!showChecked[s.kind]) setExpanded((e) => ({ ...e, [s.kind]: true }));
+                          setShowChecked((v) => ({ ...v, [s.kind]: !v[s.kind] }));
+                        }}
+                        className="text-sm font-medium text-ink-muted hover:text-ink hover:underline shrink-0"
                       >
-                        Show all {data[s.kind].length}
+                        {showChecked[s.kind] ? "Hide checked" : `Show ${ticked.length} checked`}
                       </button>
                     )}
                   </div>
+                  {list.length ? (
+                    <div className="card divide-y divide-cream-100 overflow-hidden">
+                      {shown.map((item) => (
+                        <Item
+                          key={item.id}
+                          kind={s.kind}
+                          item={item}
+                          names={data.names}
+                          busy={busy === item.id}
+                          onRemove={() => actions[s.kind](item)}
+                          onCheck={() => toggleChecked(s.kind, item)}
+                        />
+                      ))}
+                      {!expanded[s.kind] && list.length > SHOW && (
+                        <button
+                          onClick={() => setExpanded((e) => ({ ...e, [s.kind]: true }))}
+                          className="w-full py-3 text-sm font-semibold text-brand-800 hover:bg-cream"
+                        >
+                          Show all {list.length}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-ink-muted inline-flex items-center gap-1.5">
+                      <Check className="w-4 h-4 text-green-700" /> All checked
+                    </p>
+                  )}
                 </section>
-              ) : null
-            )}
+              );
+            })}
           </>
         )}
       </main>
@@ -357,7 +420,7 @@ function Thumbs({ urls }) {
   );
 }
 
-function Item({ kind, item, names, busy, onRemove }) {
+function Item({ kind, item, names, busy, onRemove, onCheck }) {
   const d = item.data;
   let title = null;
   let body = null;
@@ -416,10 +479,12 @@ function Item({ kind, item, names, busy, onRemove }) {
   }
 
   return (
-    <article className="px-4 py-3">
+    <article className={`px-4 py-3 ${d.adminChecked ? "bg-cream/60" : ""}`}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          {title && <h3 className="font-semibold leading-snug">{title}</h3>}
+          {title && (
+            <h3 className={`font-semibold leading-snug ${d.adminChecked ? "text-ink-muted" : ""}`}>{title}</h3>
+          )}
           <p className="text-xs text-ink-faint mt-0.5">
             {byName(d)} · {when(d.createdAt)}
           </p>
@@ -427,6 +492,18 @@ function Item({ kind, item, names, busy, onRemove }) {
           <Thumbs urls={photos} />
         </div>
         <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1 shrink-0">
+          <button
+            onClick={onCheck}
+            aria-pressed={!!d.adminChecked}
+            className={`btn-sm h-8 px-2.5 rounded-full inline-flex items-center gap-1 text-sm font-semibold transition ${
+              d.adminChecked
+                ? "bg-green-50 text-green-800 hover:bg-green-100"
+                : "text-green-800 hover:bg-green-50"
+            }`}
+            title={d.adminChecked ? "Checked. Tap to undo" : "Mark as checked"}
+          >
+            <Check className="w-4 h-4" /> {d.adminChecked ? "Checked" : "Check"}
+          </button>
           <Link to={link} target="_blank" className="btn-ghost btn-sm h-8 px-2.5 text-brand-800" title="Open in a new tab">
             Open <ExternalLink className="w-3.5 h-3.5" />
           </Link>
