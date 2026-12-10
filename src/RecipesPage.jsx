@@ -80,19 +80,12 @@ export default function RecipesPage() {
     <div className="page">
       <Navbar />
       <main className="flex-grow">
-        <section className="relative h-28 sm:h-40 lg:h-44 overflow-hidden bg-cream-100">
-          {/* Wide screens: the artwork is shown at most 1200px wide (stretched
-              wider, a short banner would crop the "Recipes" lettering), with
-              a blurred copy filling the sides */}
+        <section className="relative h-24 sm:h-32 md:h-36 lg:h-40 overflow-hidden bg-[#ddd2c2]">
+          {/* Heights keep the whole "Recipes" sign in view. Wide screens show the
+              artwork at most 1000px wide, fading into its own background colour */}
           <img
             src={recipesHeader}
-            alt=""
-            aria-hidden="true"
-            className="hidden lg:block absolute inset-0 w-full h-full object-cover blur-lg scale-125"
-          />
-          <img
-            src={recipesHeader}
-            className="absolute inset-0 w-full h-full object-cover lg:left-1/2 lg:-translate-x-1/2 lg:w-[1200px] lg:max-w-none lg:[mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]"
+            className="absolute inset-0 w-full h-full object-cover lg:left-1/2 lg:-translate-x-1/2 lg:w-[1000px] lg:max-w-none lg:[mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]"
             alt=""
             loading="eager"
             fetchpriority="high"

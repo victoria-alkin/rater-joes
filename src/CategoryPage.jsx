@@ -1,4 +1,5 @@
 import { useParams, Link, useNavigate } from "react-router-dom";
+import { useUpLink } from "./navHistory";
 import EmptyIcon from "./EmptyIcon";
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
@@ -33,6 +34,7 @@ export default function CategoryPage() {
 
   const slug = decodeURIComponent(categoryName);
   const navigate = useNavigate();
+  const upToCategories = useUpLink("/categories");
   useEffect(() => {
     if (renamedSlugs[slug]) navigate(`/category/${renamedSlugs[slug]}`, { replace: true });
   }, [slug, navigate]);
@@ -114,6 +116,7 @@ export default function CategoryPage() {
           <div className="relative container-page h-full flex flex-col justify-between py-3 sm:py-5 text-white">
             <Link
               to="/categories"
+              onClick={upToCategories}
               className="self-start inline-flex items-center gap-1 h-8 pl-1.5 pr-3 rounded-full bg-black/30 backdrop-blur text-sm font-medium hover:bg-black/40"
             >
               <ChevronLeft className="w-4 h-4" /> Categories

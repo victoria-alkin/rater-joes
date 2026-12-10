@@ -1,7 +1,7 @@
 // Remembers, for each page in this tab's history, which page linked to it,
 // so a page can label its Back button ("Back to Desserts"). Stored per history
 // entry (location.key), so it stays right after going back and forward.
-import { useLocation, useNavigationType } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 
 const STORE = "rj-prev-paths";
 let map = {};
@@ -36,6 +36,24 @@ export function useTrackNavigation() {
 /** The path of the page that linked to the current one (null if unknown). */
 export function previousPath(location) {
   return map[location.key] || null;
+}
+
+/**
+ * onClick for an "up" link (e.g. "‹ Categories" on a category page). If the
+ * visitor just came from that page, step back to it instead of opening it
+ * again, so the history doesn't loop (Categories → Snacks → Categories → Back
+ * would otherwise land on Snacks rather than where they started).
+ */
+export function useUpLink(target) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (e) => {
+    const from = (previousPath(location) || "").split(/[?#]/)[0];
+    if (from === target && window.history.state?.idx > 0) {
+      e.preventDefault();
+      navigate(-1);
+    }
+  };
 }
 
 export function NavTracker() {

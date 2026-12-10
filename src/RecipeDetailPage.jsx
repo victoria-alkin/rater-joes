@@ -13,6 +13,7 @@ import {
   ShoppingBasket,
 } from "lucide-react";
 import { useParams, Link, useNavigate } from "react-router-dom";
+import { useUpLink } from "./navHistory";
 import {
   doc,
   getDoc,
@@ -80,6 +81,7 @@ function Avatar({ name, size = "w-8 h-8 text-xs" }) {
 
 export default function RecipeDetailPage() {
   const navigate = useNavigate();
+  const upToRecipes = useUpLink("/recipes");
   const { id } = useParams();
   const { user, userProfile } = useAuth();
   const isAdmin = userProfile?.isAdmin ?? false;
@@ -348,6 +350,7 @@ export default function RecipeDetailPage() {
         <div className="container-page max-w-3xl pt-3 sm:pt-6 pb-6">
           <Link
             to="/recipes"
+            onClick={upToRecipes}
             className="inline-flex items-center gap-1 h-8 pl-1.5 pr-3 mb-3 rounded-full bg-white border border-cream-200 text-sm font-medium text-ink-muted hover:text-ink"
           >
             <ChevronLeft className="w-4 h-4" /> Recipes
