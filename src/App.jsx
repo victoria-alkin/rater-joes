@@ -144,9 +144,9 @@ export default function App() {
           style={{ backgroundImage: `url(${groceriesDesktopImage})` }}
         >
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="bg-rose-800/85 w-[75%] max-w-4xl text-white text-center px-10 py-6 rounded-2xl shadow-lg">
-              <h1 className="font-display text-[2.6rem] leading-tight font-semibold">Explore Trader Joe's reviews</h1>
-              <p className="text-lg text-white/90 mt-1">
+            <div className="bg-rose-800/85 w-[84%] max-w-[80rem] text-white text-center px-12 py-8 rounded-2xl shadow-lg">
+              <h1 className="font-display text-[3.1rem] leading-tight font-semibold">Explore Trader Joe's reviews</h1>
+              <p className="text-xl text-white/90 mt-1">
                 Find the top-rated products and share your own feedback with the community.
               </p>
               {!user && (
