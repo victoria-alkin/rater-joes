@@ -336,7 +336,7 @@ export default function ProductPage() {
 
   // The person who added the product can edit it directly and delete it
   const isProductOwner =
-    !!user && !!product && (product.addedByUid === user.uid || (!!product.addedBy && product.addedBy === user.email));
+    !!user && !!product && product.addedByUid === user.uid;
 
   if (!product) {
     return (
@@ -367,7 +367,7 @@ export default function ProductPage() {
   // One review per person: if the signed-in user already reviewed this
   // product, offer to edit that review instead of showing a new form.
   const myReview = user
-    ? reviews.find((r) => r.userId === user.uid || (r.userEmail && r.userEmail === user.email))
+    ? reviews.find((r) => r.userId === user.uid)
     : null;
 
   const editMyReview = () => {
@@ -798,7 +798,7 @@ export default function ProductPage() {
                 <div className="mt-3 space-y-3">
                   {shownReviews.length ? (
                     shownReviews.map((r) => {
-                      const isOwner = user && (user.email === r.userEmail || user.uid === r.userId);
+                      const isOwner = !!user && user.uid === r.userId;
                       return (
                         <article key={r.id} id={`review-${r.id}`} className="card p-4 sm:p-5 scroll-mt-24">
                           {editingReviewId === r.id ? (

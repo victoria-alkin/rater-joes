@@ -77,7 +77,6 @@ export default function ReviewForm({ onSubmit, openSignal = 0, hideWhenClosed = 
         rating,
         includeName,
         nickname: includeName ? nickname : null,
-        userEmail: includeName ? user.email : null,
         createdAt: serverTimestamp(),
         userId: user.uid,
       });

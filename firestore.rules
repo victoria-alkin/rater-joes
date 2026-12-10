@@ -9,12 +9,9 @@ service cloud.firestore {
     }
 
     // Products. Published straight away; the person who added one can edit
-    // its details or delete it (older products only store the adder's email).
+    // its details or delete it. Public documents never hold emails.
     function isProductOwner() {
-      return request.auth != null && (
-        resource.data.get('addedByUid', '') == request.auth.uid ||
-        (request.auth.token.email != null && resource.data.get('addedBy', '') == request.auth.token.email)
-      );
+      return request.auth != null && resource.data.get('addedByUid', '') == request.auth.uid;
     }
     match /products/{productId} {
       allow read: if true;
@@ -135,9 +132,9 @@ service cloud.firestore {
     }
 
     // Users and nested collections
+    // Profiles hold the person's email, so only they (and admins) can read them
     match /users/{userId} {
-      allow get: if true;
-      allow list: if false;
+      allow read: if isAdmin();
       allow read, write: if request.auth != null && request.auth.uid == userId;
 
       match /savedProducts/{productId} {

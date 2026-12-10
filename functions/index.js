@@ -224,18 +224,13 @@ exports.notifyRecipeApproved = onDocumentUpdated("recipes/{recipeId}", async (ev
   );
 });
 
-// A product you added was approved (products store the adder's email)
+// A product you added was approved (e.g. restored from Recently deleted)
 exports.notifyProductApproved = onDocumentUpdated("products/{productId}", async (event) => {
   const before = event.data?.before?.data();
   const after = event.data?.after?.data();
-  if (!after || before?.approved === true || after.approved !== true || !after.addedBy) return;
+  if (!after || before?.approved === true || after.approved !== true || !after.addedByUid) return;
   const { productId } = event.params;
-  let uid = null;
-  try {
-    uid = (await admin.auth().getUserByEmail(after.addedBy)).uid;
-  } catch {
-    return; // account no longer exists
-  }
+  const uid = after.addedByUid;
   await notify(
     uid,
     { type: "product_approved", title: after.name || "Your product", link: `/products/${productId}`, productId },
@@ -247,13 +242,16 @@ exports.notifyProductApproved = onDocumentUpdated("products/{productId}", async 
 exports.notifyEditApproved = onDocumentUpdated("product_edits/{editId}", async (event) => {
   const before = event.data?.before?.data();
   const after = event.data?.after?.data();
-  if (!after || before?.approved === true || after.approved !== true || !after.editedBy || !after.productId) return;
-  let uid = null;
-  try {
-    uid = (await admin.auth().getUserByEmail(after.editedBy)).uid;
-  } catch {
-    return;
+  if (!after || before?.approved === true || after.approved !== true || !after.productId) return;
+  let uid = after.editedByUid || null;
+  if (!uid && after.editedBy) {
+    try {
+      uid = (await admin.auth().getUserByEmail(after.editedBy)).uid; // older edits stored only the email
+    } catch {
+      return;
+    }
   }
+  if (!uid) return;
   const product = (await db.doc(`products/${after.productId}`).get()).data();
   await notify(
     uid,

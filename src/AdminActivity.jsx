@@ -66,13 +66,20 @@ function when(ts) {
   return d.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-const byName = (d) => d.nickname || d.userEmail || d.addedBy || d.editedBy || "Anonymous";
+// Who added it. Public documents only hold a user id (never an email), so
+// look the person up in their profile, which only admins can read.
+function byName(d, people) {
+  const p = people?.[d.userId || d.addedByUid || d.editedByUid];
+  const name = d.nickname || p?.nickname;
+  if (name && p?.email) return `${name} (${p.email})`;
+  return name || p?.email || d.editedBy || "Anonymous";
+}
 
 /** Everything added at or after `since`, grouped by kind, newest first. */
 async function loadActivity(since) {
   const after = Timestamp.fromMillis(since);
   const recent = (ref, field = "createdAt") => getDocs(query(ref, where(field, ">=", after)));
-  const [products, edits, recipes, reviews, posts, comments, names] = await Promise.all([
+  const [products, edits, recipes, reviews, posts, comments, names, people] = await Promise.all([
     recent(collection(db, "products")),
     recent(collection(db, "product_edits")),
     recent(collection(db, "recipes")),
@@ -83,6 +90,9 @@ async function loadActivity(since) {
       return { docs: [], failed: true };
     }),
     loadProducts().then((list) => Object.fromEntries(list.map((p) => [p.id, p.name]))),
+    getDocs(collection(db, "users"))
+      .then((s) => Object.fromEntries(s.docs.map((d) => [d.id, { nickname: d.data().nickname, email: d.data().email }])))
+      .catch(() => ({})),
   ]);
   const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ref: d.ref, data: d.data() }));
   const newest = (list) => list.sort((a, b) => ms(b.data.createdAt) - ms(a.data.createdAt));
@@ -109,6 +119,7 @@ async function loadActivity(since) {
       })
     ),
     names,
+    people,
     commentsFailed: !!comments.failed,
   };
 }
@@ -376,6 +387,7 @@ export default function AdminActivity() {
                           kind={s.kind}
                           item={item}
                           names={data.names}
+                          people={data.people}
                           busy={busy === item.id}
                           onRemove={() => actions[s.kind](item)}
                           onCheck={() => toggleChecked(s.kind, item)}
@@ -420,7 +432,7 @@ function Thumbs({ urls }) {
   );
 }
 
-function Item({ kind, item, names, busy, onRemove, onCheck }) {
+function Item({ kind, item, names, people, busy, onRemove, onCheck }) {
   const d = item.data;
   let title = null;
   let body = null;
@@ -486,7 +498,7 @@ function Item({ kind, item, names, busy, onRemove, onCheck }) {
             <h3 className={`font-semibold leading-snug ${d.adminChecked ? "text-ink-muted" : ""}`}>{title}</h3>
           )}
           <p className="text-xs text-ink-faint mt-0.5">
-            {byName(d)} · {when(d.createdAt)}
+            {byName(d, people)} · {when(d.createdAt)}
           </p>
           {body && <div className="mt-1">{body}</div>}
           <Thumbs urls={photos} />

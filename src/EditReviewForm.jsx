@@ -129,7 +129,6 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
         taggedProducts: tagsInText(text, tags),
         rating,
         nickname: includeName ? nickname : null,
-        userEmail: includeName ? user.email : null,
         updatedAt: serverTimestamp(),
       });
 

@@ -179,7 +179,6 @@ export default function RecipeDetailPage() {
         taggedProducts: tagsInText(commentText, commentTags),
         createdAt: serverTimestamp(),
         userId: user.uid,
-        userEmail: user.email,
         nickname: userProfile?.nickname || null,
       });
       setCommentText("");

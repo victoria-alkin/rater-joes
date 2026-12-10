@@ -144,7 +144,6 @@ export default function AddItemForm() {
         season: isSeasonal ? season : null,
         newUntil: isNew ? addMonths(new Date(), 6).toISOString() : null,
         createdAt: serverTimestamp(),
-        addedBy: user.email,
         addedByUid: user.uid,
         approved: true, // published straight away; admins check new additions on /admin/activity
       });

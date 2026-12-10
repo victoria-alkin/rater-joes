@@ -71,7 +71,7 @@ export default function PendingReviewImages() {
             url: data.url,
             reviewId,
             reviewText: review?.text || "",
-            reviewBy: review?.nickname || review?.userEmail || "Anonymous",
+            reviewBy: review?.nickname || "Anonymous",
           });
         }
       }

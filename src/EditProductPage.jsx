@@ -82,8 +82,7 @@ export default function EditProductPage() {
   const canApply =
     !!user &&
     (userProfile?.isAdmin === true ||
-      product.addedByUid === user.uid ||
-      (!!product.addedBy && product.addedBy === user.email));
+      product.addedByUid === user.uid);
   const applied = successMessage === "applied";
 
   return (

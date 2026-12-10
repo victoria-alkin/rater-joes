@@ -137,7 +137,6 @@ export default function PendingProducts() {
         thumbnailUrls,
         newUntil: edit.newUntil ?? existing.newUntil ?? null,
         createdAt: existing.createdAt ?? null,
-        addedBy: existing.addedBy ?? null,
         approved: true
       };
       await updateDoc(refToProduct, updatePayload);

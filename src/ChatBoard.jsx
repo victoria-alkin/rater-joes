@@ -419,7 +419,6 @@ export default function ChatBoard() {
         productIds: postTags.map((p) => p.id),
         taggedProducts: postTags.map((p) => ({ id: p.id, name: p.name })),
         createdAt: serverTimestamp(),
-        userEmail: user.email,
         userId: user.uid,
         nickname: myName,
       });
@@ -479,7 +478,6 @@ export default function ChatBoard() {
       productIds: tagged.map((p) => p.id),
       taggedProducts: tagged.map((p) => ({ id: p.id, name: p.name })),
       createdAt: serverTimestamp(),
-      userEmail: user.email,
       userId: user.uid,
       nickname: myName,
     });
