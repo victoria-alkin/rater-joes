@@ -94,7 +94,7 @@ export default function ReviewForm({ onSubmit, openSignal = 0, hideWhenClosed = 
 
           await addDoc(collection(db, `reviews/${reviewRef.id}/images`), {
             url,
-            approved: false,
+            approved: true,
             uploadedAt: serverTimestamp(),
           });
         })

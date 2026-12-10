@@ -76,7 +76,7 @@ export default function SubmitRecipeForm() {
         })
       );
 
-      await addDoc(collection(db, "recipes"), {
+      const created = await addDoc(collection(db, "recipes"), {
         title: title.trim(),
         description: description.trim(),
         steps,
@@ -86,10 +86,10 @@ export default function SubmitRecipeForm() {
         createdAt: serverTimestamp(),
         userId: user.uid,
         nickname: includeName ? userProfile?.nickname || null : null,
-        approved: false,
+        approved: true, // published straight away; admins check new additions on /admin/activity
       });
 
-      setSubmissionSuccess(true);
+      setSubmissionSuccess(created.id);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       console.error("Failed to submit recipe:", err);
@@ -118,10 +118,10 @@ export default function SubmitRecipeForm() {
           <CheckCircle2 className="w-7 h-7" />
         </span>
         <h1 className="font-display text-2xl font-semibold mb-2">Thanks for sharing!</h1>
-        <p className="text-ink-muted mb-6">Your recipe was sent for review. It will appear once it's approved.</p>
+        <p className="text-ink-muted mb-6">Your recipe is live. You can edit or delete it from its page at any time.</p>
         <div className="flex flex-col sm:flex-row gap-2 justify-center">
-          <button onClick={handleResetForm} className="btn-primary h-11 px-6">Share another recipe</button>
-          <Link to="/recipes" className="btn-secondary h-11 px-6">Browse recipes</Link>
+          <Link to={`/recipes/${submissionSuccess}`} className="btn-primary h-11 px-6">View your recipe</Link>
+          <button onClick={handleResetForm} className="btn-secondary h-11 px-6">Share another recipe</button>
         </div>
       </div>
     );
@@ -267,7 +267,7 @@ export default function SubmitRecipeForm() {
         disabled={submitting}
         className="btn-primary w-full h-12 text-base"
       >
-        {submitting ? "Submitting…" : "Submit for review"}
+        {submitting ? "Sharing…" : "Share recipe"}
       </button>
     </form>
   );

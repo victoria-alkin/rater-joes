@@ -257,10 +257,8 @@ export default function RecipeDetailPage() {
           if (!pathPart) continue;
           await deleteObject(ref(storage, decodeURIComponent(pathPart)));
         } catch (imgErr) {
-          console.error("Failed to delete image from storage:", url, imgErr);
-          notify("Failed to delete one or more images. Aborting deletion.");
-          setDeleting(false);
-          return;
+          // Only admins can delete stored photos; a leftover file is harmless
+          console.warn("Couldn't delete image from storage:", url, imgErr);
         }
       }
       // 2. Delete all comments

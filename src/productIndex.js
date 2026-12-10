@@ -10,6 +10,11 @@ export const norm = (s) => (s || "").toLowerCase().replace(/[’']/g, "").replac
 
 let productsPromise = null;
 
+/** Forget the cached list (after a product is added, edited or deleted). */
+export function refreshProducts() {
+  productsPromise = null;
+}
+
 export function loadProducts() {
   if (!productsPromise) {
     productsPromise = getDocs(query(collection(db, "products"), where("approved", "==", true)))

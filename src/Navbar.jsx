@@ -44,9 +44,8 @@ const moreLinks = [
 ];
 
 const adminLinks = [
-  { to: "/pending-products", label: "Pending Products" },
-  { to: "/pending-review-images", label: "Pending Review Images" },
-  { to: "/pending-recipes", label: "Pending Recipes" },
+  { to: "/admin/activity", label: "New on the Site" },
+  { to: "/pending-products", label: "Suggested Edits" },
   { to: "/admin/deleted", label: "Recently Deleted" },
   { to: "/admin/messages", label: "Messages" },
 ];

@@ -36,6 +36,7 @@ const TrendingPage = lazyWithReload(() => import('./TrendingPage.jsx'));
 const AuthActionPage = lazyWithReload(() => import('./AuthActionPage.jsx'));
 const RecentlyDeleted = lazyWithReload(() => import('./RecentlyDeleted.jsx'));
 const AdminMessages = lazyWithReload(() => import('./AdminMessages.jsx'));
+const AdminActivity = lazyWithReload(() => import('./AdminActivity.jsx'));
 const NotFound = lazyWithReload(() => import('./NotFound.jsx'));
 
 function Loader() {
@@ -87,6 +88,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/auth/action" element={<AuthActionPage />} />
               <Route path="/admin/deleted" element={<RecentlyDeleted />} />
               <Route path="/admin/messages" element={<AdminMessages />} />
+              <Route path="/admin/activity" element={<AdminActivity />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

@@ -116,7 +116,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
 
         return addDoc(collection(db, `reviews/${review.id}/images`), {
           url,
-          approved: false,
+          approved: true,
           uploadedAt: serverTimestamp(),
         });
       });

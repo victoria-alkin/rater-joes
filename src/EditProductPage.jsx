@@ -12,7 +12,7 @@ import Footer from "./Footer";
 export default function EditProductPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [successMessage, setSuccessMessage] = useState("");
@@ -78,6 +78,14 @@ export default function EditProductPage() {
     return null;
   }
 
+  // The person who added it, or an admin, edits it directly; anyone else suggests
+  const canApply =
+    !!user &&
+    (userProfile?.isAdmin === true ||
+      product.addedByUid === user.uid ||
+      (!!product.addedBy && product.addedBy === user.email));
+  const applied = successMessage === "applied";
+
   return (
     <div className="page">
       <Navbar />
@@ -85,9 +93,16 @@ export default function EditProductPage() {
         <div>
           {!successMessage && (
             <div className="mb-5">
-              <h1 className="page-title">Suggest an edit</h1>
+              <h1 className="page-title">{canApply ? "Edit product" : "Suggest an edit"}</h1>
               <p className="text-ink-muted mt-1">
-                Fix or improve <span className="font-semibold text-ink">{product.name}</span>. An admin reviews changes before they go live.
+                {canApply ? (
+                  <>Changes to <span className="font-semibold text-ink">{product.name}</span> go live as soon as you save.</>
+                ) : (
+                  <>
+                    Fix or improve <span className="font-semibold text-ink">{product.name}</span>. Since someone else
+                    added it, an admin checks suggestions before they go live.
+                  </>
+                )}
               </p>
             </div>
           )}
@@ -97,9 +112,13 @@ export default function EditProductPage() {
               <span className="w-14 h-14 rounded-full bg-green-50 text-green-700 flex items-center justify-center mx-auto mb-3">
                 <CheckCircle2 className="w-8 h-8" />
               </span>
-              <h2 className="font-display text-2xl font-semibold">Thanks! Your edit was sent</h2>
+              <h2 className="font-display text-2xl font-semibold">
+                {applied ? "Your changes are saved" : "Thanks! Your suggestion was sent"}
+              </h2>
               <p className="text-ink-muted mt-1 max-w-sm mx-auto">
-                An admin will review it, and it will show on the product page once approved.
+                {applied
+                  ? "They're live on the product page now."
+                  : "An admin will check it, and it will show on the product page once approved."}
               </p>
               <div className="flex flex-col sm:flex-row justify-center gap-2 mt-6">
                 <Link to={`/products/${id}`} onClick={backToProduct} className="btn-primary h-11 px-6">
@@ -113,6 +132,7 @@ export default function EditProductPage() {
           ) : (
             <EditProductForm
               product={product}
+              canApply={canApply}
               onCancel={handleCancel}
               onSave={handleSave}
             />

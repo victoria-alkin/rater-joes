@@ -8,11 +8,29 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
-    // Products
+    // Products. Published straight away; the person who added one can edit
+    // its details or delete it (older products only store the adder's email).
+    function isProductOwner() {
+      return request.auth != null && (
+        resource.data.get('addedByUid', '') == request.auth.uid ||
+        (request.auth.token.email != null && resource.data.get('addedBy', '') == request.auth.token.email)
+      );
+    }
     match /products/{productId} {
       allow read: if true;
       allow create: if request.auth != null;
-      allow update, delete: if isAdmin();
+      allow delete: if isAdmin() || isProductOwner();
+      // Owners can change the product's details, never its ratings, who added
+      // it, or bring back a product an admin removed
+      allow update: if isAdmin() || (
+        isProductOwner() &&
+        resource.data.approved == true &&
+        request.resource.data.approved == true &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'category', 'categories', 'images', 'image', 'thumbnailUrls',
+          'description', 'seasonal', 'season', 'newUntil', 'updatedAt'
+        ])
+      );
     }
 
     // In-site notifications: written only by Cloud Functions. People can read
@@ -41,7 +59,9 @@ service cloud.firestore {
       match /images/{imageId} {
         allow read: if true;
         allow create: if request.auth != null;
-        allow update, delete: if isAdmin();
+        // The review's author can remove their own photos
+        allow update, delete: if isAdmin() || (request.auth != null &&
+          get(/databases/$(database)/documents/reviews/$(reviewId)).data.userId == request.auth.uid);
       }
     }
 
@@ -72,8 +92,12 @@ service cloud.firestore {
       match /comments/{commentId} {
         allow read: if true;
         allow create: if request.auth != null;
-        allow update, delete: if request.auth != null &&
+        allow update: if request.auth != null &&
           (isAdmin() || (resource != null && request.auth.uid == resource.data.userId));
+        // Also the recipe's author, so deleting a recipe takes its comments with it
+        allow delete: if request.auth != null && (isAdmin() ||
+          (resource != null && request.auth.uid == resource.data.userId) ||
+          get(/databases/$(database)/documents/recipes/$(recipeId)).data.userId == request.auth.uid);
       }
     }
 
@@ -88,8 +112,12 @@ service cloud.firestore {
       match /comments/{commentId} {
         allow read: if true;
         allow create: if request.auth != null;
-        allow update, delete: if request.auth != null &&
+        allow update: if request.auth != null &&
           (request.auth.uid == resource.data.userId || isAdmin());
+        // Also the post's author, so deleting a post takes its comments with it
+        allow delete: if request.auth != null && (isAdmin() ||
+          request.auth.uid == resource.data.userId ||
+          get(/databases/$(database)/documents/chat_posts/$(postId)).data.userId == request.auth.uid);
 
         // Comment likes: anyone can see them (counts, "Liked by"); only
         // signed-in users can like/unlike

@@ -45,6 +45,7 @@ import ProductChatSection, { useChatMentions, ChatMentionsLink } from "./Product
 import { seasonStyles } from "./ProductCard";
 import { ChevronLeft, Heart, Share2, Pencil, Trash2, BookOpen, Plus, Link2, Check, Clock, Star, Image as ImageIcon } from "lucide-react";
 import MoreInCategory from "./MoreInCategory";
+import { refreshProducts } from "./productIndex";
 import { rememberPath } from "./returnTo";
 
 function UniversalWhatsappShareButton({ url }) {
@@ -183,7 +184,24 @@ export default function ProductPage() {
   };
 
   const handleDeleteProduct = async () => {
-    if (!(await confirmDialog("Are you sure you want to delete this product, its reviews, and all images?"))) return;
+    // Owners can't remove other people's reviews, so they can only delete a
+    // product nobody else has reviewed yet
+    if (!isAdmin) {
+      const others = reviews.filter((r) => r.userId !== user?.uid);
+      if (others.length) {
+        notify(
+          `Other people have reviewed this product, so it can't be deleted. You can still edit it, or contact us if something's wrong.`,
+          "error"
+        );
+        return;
+      }
+    }
+    if (
+      !(await confirmDialog(
+        isAdmin ? "Delete this product, its reviews, and all photos?" : "Delete this product? This can't be undone."
+      ))
+    )
+      return;
   
     try {
       // 1. Delete product images
@@ -225,6 +243,7 @@ export default function ProductPage() {
       await deleteDoc(doc(db, "products", id));
   
       // 4. Navigate away
+      refreshProducts();
       notify("Product deleted.");
       navigate("/");
     } catch (err) {
@@ -314,6 +333,10 @@ export default function ProductPage() {
     if (user) setSearchParams((p) => { p.delete("review"); return p; }, { replace: true, state: location.state });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsReview, reviewsLoaded, user]);
+
+  // The person who added the product can edit it directly and delete it
+  const isProductOwner =
+    !!user && !!product && (product.addedByUid === user.uid || (!!product.addedBy && product.addedBy === user.email));
 
   if (!product) {
     return (
@@ -589,8 +612,8 @@ export default function ProductPage() {
                 <button
                   onClick={() => (user ? navigate(`/edit-product/${id}`) : setShowLoginMessage(true))}
                   className="btn-secondary h-11 w-11 lg:w-auto px-0 lg:px-4"
-                  aria-label="Suggest an edit"
-                  title="Suggest an edit"
+                  aria-label={isProductOwner || isAdmin ? "Edit product" : "Suggest an edit"}
+                  title={isProductOwner || isAdmin ? "Edit product" : "Suggest an edit"}
                 >
                   <Pencil className="w-[18px] h-[18px]" />
                   <span className="hidden lg:inline">Edit</span>
@@ -653,12 +676,12 @@ export default function ProductPage() {
                 </div>
               </div>
 
-              {isAdmin && (
+              {(isAdmin || isProductOwner) && (
                 <button
                   onClick={handleDeleteProduct}
                   className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-red-700 hover:underline"
                 >
-                  <Trash2 className="w-4 h-4" /> Delete product (admin)
+                  <Trash2 className="w-4 h-4" /> Delete product{isProductOwner ? "" : " (admin)"}
                 </button>
               )}
             </div>

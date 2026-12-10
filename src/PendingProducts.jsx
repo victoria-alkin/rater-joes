@@ -194,8 +194,11 @@ export default function PendingProducts() {
       <Navbar />
 
       <main className="flex-grow w-full max-w-3xl mx-auto px-4 py-6 sm:py-10">
-        <h1 className="page-title">Pending products</h1>
-        <p className="text-ink-muted mt-1">New products and suggested edits waiting for your review.</p>
+        <h1 className="page-title">Suggested edits</h1>
+        <p className="text-ink-muted mt-1">
+          Changes people suggested to products someone else added. Edits by the person who added a product go live
+          straight away (see <Link to="/admin/activity" className="text-brand-800 font-semibold hover:underline">New on the site</Link>).
+        </p>
 
         {nothing && (
           <div className="card p-8 text-center mt-6">
@@ -346,7 +349,7 @@ function Photos({ urls, name, faded = false }) {
 }
 
 // Side-by-side of only the fields the edit changes
-function Changes({ current, edit }) {
+export function Changes({ current, edit }) {
   const rows = [];
   const text = (v) => (v || "").trim();
   if (text(edit.name) !== text(current.name)) rows.push(["Name", current.name, edit.name]);

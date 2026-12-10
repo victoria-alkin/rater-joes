@@ -10,6 +10,7 @@ import categories from "./categories";
 import ExtraCategoriesPicker from "./ExtraCategoriesPicker";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
+import { refreshProducts } from "./productIndex";
 import { addMonths } from "date-fns";
 import PhotoPicker from "./PhotoPicker";
 import EmptyIcon from "./EmptyIcon";
@@ -132,7 +133,7 @@ export default function AddItemForm() {
         })
       );
 
-      await addDoc(collection(db, "products"), {
+      const created = await addDoc(collection(db, "products"), {
         name: name.trim(),
         category,
         categories: [category, ...extraCategories.filter((c) => c !== category)],
@@ -144,11 +145,13 @@ export default function AddItemForm() {
         newUntil: isNew ? addMonths(new Date(), 6).toISOString() : null,
         createdAt: serverTimestamp(),
         addedBy: user.email,
-        approved: false,
+        addedByUid: user.uid,
+        approved: true, // published straight away; admins check new additions on /admin/activity
       });
 
       setUploadProgress(1);
-      setSubmitted(true);
+      refreshProducts();
+      setSubmitted(created.id);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       console.error("Error submitting product:", err);
@@ -188,11 +191,11 @@ export default function AddItemForm() {
         </span>
         <h1 className="font-display text-2xl font-semibold mb-2">Thanks for adding it!</h1>
         <p className="text-ink-muted mb-6">
-          Your product was sent for review. It will appear on the site once it's approved.
+          Your product is live on the site. You can edit or delete it from its page at any time.
         </p>
         <div className="flex flex-col sm:flex-row gap-2 justify-center">
-          <button onClick={resetForm} className="btn-primary h-11 px-6">Add another product</button>
-          <Link to="/" className="btn-secondary h-11 px-6">Back to home</Link>
+          <Link to={`/products/${submitted}`} className="btn-primary h-11 px-6">View your product</Link>
+          <button onClick={resetForm} className="btn-secondary h-11 px-6">Add another product</button>
         </div>
       </div>
     );
@@ -202,7 +205,7 @@ export default function AddItemForm() {
         <div className="mb-2">
           <h1 className="page-title">Add a product</h1>
           <p className="text-ink-muted mt-1">
-            Found something at Trader Joe's that isn't here yet? Add it and an admin will review it.
+            Found something at Trader Joe's that isn't here yet? Add it and it goes live right away.
           </p>
         </div>
 
@@ -346,7 +349,7 @@ export default function AddItemForm() {
           </div>
         ) : (
           <button type="submit" className="btn-primary w-full h-12 text-base">
-            Submit for review
+            Add product
           </button>
         )}
       </form>

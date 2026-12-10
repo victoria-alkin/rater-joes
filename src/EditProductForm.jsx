@@ -1,7 +1,10 @@
-// Suggest changes to a product. The edit is saved to product_edits and an
-// admin reviews it (PendingProducts) before it's applied.
+// Edit a product. The person who added it (or an admin) changes it straight
+// away; the change is also logged in product_edits (autoApplied, with the
+// previous version) so admins can see and undo it on /admin/activity.
+// Anyone else's change is a suggestion: saved to product_edits for an admin
+// to approve (PendingProducts).
 import { useState } from "react";
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { addDoc, collection, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { addMonths } from "date-fns";
 import { notify } from "./feedback";
@@ -12,10 +15,11 @@ import ExtraCategoriesPicker from "./ExtraCategoriesPicker";
 import PhotoPicker from "./PhotoPicker";
 import { FormSection, Field, Toggle, ERROR_INPUT, checkRequired } from "./FormBits";
 import { useAuth } from "./AuthContext";
+import { refreshProducts } from "./productIndex";
 
 const SEASONS = ["Winter", "Spring", "Summer", "Fall"];
 
-function EditProductForm({ product, onCancel, onSave }) {
+function EditProductForm({ product, canApply = false, onCancel, onSave }) {
   const { user } = useAuth();
 
   const [name, setName] = useState(product.name || "");
@@ -52,8 +56,7 @@ function EditProductForm({ product, onCancel, onSave }) {
         })
       );
 
-      await addDoc(collection(db, "product_edits"), {
-        productId: product.id,
+      const changes = {
         name: name.trim(),
         category,
         categories: [category, ...extraCategories.filter((c) => c !== category)],
@@ -67,12 +70,39 @@ function EditProductForm({ product, onCancel, onSave }) {
             ? product.newUntil
             : addMonths(new Date(), 6).toISOString()
           : null,
-        approved: false,
-        editedBy: user.email,
-        createdAt: serverTimestamp(),
-      });
+      };
 
-      onSave("Edit submitted for admin review.");
+      if (canApply) {
+        // Old products may also have a single `image`; keep it matching the cover
+        const extra = "image" in product ? { image: images[0] || "" } : {};
+        await updateDoc(doc(db, "products", product.id), { ...changes, ...extra, updatedAt: serverTimestamp() });
+        const before = Object.fromEntries(Object.keys(changes).map((k) => [k, product[k] ?? null]));
+        if ("image" in product) before.image = product.image ?? "";
+        // The log is for admins only; the edit itself is already saved
+        await addDoc(collection(db, "product_edits"), {
+          productId: product.id,
+          ...changes,
+          before,
+          approved: true,
+          autoApplied: true,
+          appliedAt: serverTimestamp(),
+          editedBy: user.email,
+          editedByUid: user.uid,
+          createdAt: serverTimestamp(),
+        }).catch((err) => console.warn("Couldn't log the edit:", err));
+        refreshProducts();
+        onSave("applied");
+      } else {
+        await addDoc(collection(db, "product_edits"), {
+          productId: product.id,
+          ...changes,
+          approved: false,
+          editedBy: user.email,
+          editedByUid: user.uid,
+          createdAt: serverTimestamp(),
+        });
+        onSave("suggested");
+      }
     } catch (err) {
       console.error("Error submitting edit:", err);
       notify("Sorry, your edit couldn't be sent. Please try again.", "error");
@@ -168,7 +198,7 @@ function EditProductForm({ product, onCancel, onSave }) {
           Cancel
         </button>
         <button type="submit" disabled={loading} className="btn-primary h-12 w-full sm:w-auto sm:flex-1">
-          {loading ? "Sending…" : "Submit for review"}
+          {loading ? "Saving…" : canApply ? "Save changes" : "Send suggestion"}
         </button>
       </div>
     </form>
