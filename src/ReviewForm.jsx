@@ -5,7 +5,7 @@ import shrinkImage from "./utils/shrinkImage";
 import { MentionInput, addTag, tagsInText } from "./ProductMentions";
 import toBrowserImage, { IMAGE_ACCEPT } from "./utils/toBrowserImage";
 import usePasteImages from "./usePasteImages";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, doc, getDoc } from "firebase/firestore";
 import { db, getStorage } from "./firebase";
 import { useParams } from "react-router-dom";
 import { useAuth } from "./AuthContext";
@@ -18,7 +18,8 @@ export default function ReviewForm({ onSubmit, openSignal = 0, hideWhenClosed = 
   const [text, setText] = useState("");
   const [tags, setTags] = useState([]);
   const [rating, setRating] = useState(5);
-  const [includeName, setIncludeName] = useState(true);
+  // Reviews show the writer's username unless they choose to post anonymously
+  const [anonymous, setAnonymous] = useState(false);
   const [imageInputs, setImageInputs] = useState([null]);
   const [inputKey, setInputKey] = useState(0);
 
@@ -68,7 +69,16 @@ export default function ReviewForm({ onSubmit, openSignal = 0, hideWhenClosed = 
         return;
       }
 
-      const nickname = includeName ? (userProfile?.nickname ?? null) : null;
+      const includeName = !anonymous;
+      // The profile may still be loading: read the nickname directly then
+      let nickname = null;
+      if (includeName) {
+        nickname = userProfile?.nickname ?? null;
+        if (!nickname) {
+          const snap = await getDoc(doc(db, "users", user.uid)).catch(() => null);
+          nickname = snap?.data()?.nickname || null;
+        }
+      }
 
       const reviewRef = await addDoc(collection(db, "reviews"), {
         productId,
@@ -103,7 +113,7 @@ export default function ReviewForm({ onSubmit, openSignal = 0, hideWhenClosed = 
       setText("");
       setTags([]);
       setRating(5);
-      setIncludeName(true);
+      setAnonymous(false);
       setImageInputs([null]);
       setInputKey((prev) => prev + 1);
       setIsOpen(false); // Close the form after successful submission
@@ -222,17 +232,16 @@ export default function ReviewForm({ onSubmit, openSignal = 0, hideWhenClosed = 
                 )
               )}
             </div>
-            <p className="text-xs text-ink-faint mt-1.5">Photos appear after a quick moderator check.</p>
-          </div>
+                      </div>
 
           <label className="flex items-center gap-2.5 text-sm cursor-pointer select-none">
             <input
               type="checkbox"
-              checked={includeName}
-              onChange={(e) => setIncludeName(e.target.checked)}
+              checked={anonymous}
+              onChange={(e) => setAnonymous(e.target.checked)}
               className="w-5 h-5 rounded accent-brand-800"
             />
-            Show my username on this review
+            Post anonymously (hide my username)
           </label>
 
           <button type="submit" disabled={submitting} className="btn-primary w-full sm:w-auto h-11 px-6">

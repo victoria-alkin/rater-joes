@@ -15,7 +15,9 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
   const [text, setText] = useState(review.text || "");
   const [tags, setTags] = useState(review.taggedProducts || []);
   const [rating, setRating] = useState(review.rating || 5);
-  const [includeName, setIncludeName] = useState(!!review.nickname);
+  // Anonymous only if the writer chose it (older reviews have no setting)
+  const [anonymous, setAnonymous] = useState(review.includeName === false);
+  const includeName = !anonymous;
   const [imageInputs, setImageInputs] = useState([null]);
   const [existingImages, setExistingImages] = useState(review.images || []);
   const [loading, setLoading] = useState(false);
@@ -128,6 +130,7 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
         text: text.trim(),
         taggedProducts: tagsInText(text, tags),
         rating,
+        includeName,
         nickname: includeName ? nickname : null,
         updatedAt: serverTimestamp(),
       });
@@ -183,13 +186,13 @@ export default function EditReviewForm({ review, onCancel, onSave }) {
         <div className="flex items-center gap-2">
           <input
             type="checkbox"
-            id="includeName"
-            checked={includeName}
-            onChange={(e) => setIncludeName(e.target.checked)}
-            className="w-4 h-4"
+            id="postAnonymously"
+            checked={anonymous}
+            onChange={(e) => setAnonymous(e.target.checked)}
+            className="w-4 h-4 accent-brand-800"
           />
-          <label htmlFor="includeName" className="text-sm">
-            Include my username in this review
+          <label htmlFor="postAnonymously" className="text-sm">
+            Post anonymously (hide my username)
           </label>
         </div>
 
