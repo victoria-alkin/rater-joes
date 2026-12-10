@@ -3,7 +3,7 @@ import produceHeader from "./assets/category-banners/produce-header.webp";
 import produceFooter from "./assets/category-banners/produce-footer.webp";
 import produceThumb from "./assets/category-banners/produce-thumb.webp"
 import frozenHeader from "./assets/category-banners/frozenfoods-header.webp";
-import frozenFooter from "./assets/category-banners/frozenfoods-footer.webp";
+import frozenFooter from "./assets/category-banners/frozenfoods-footer-v2.webp";
 import frozenThumb from "./assets/category-banners/frozenfoods-thumb.webp"
 import dessertsHeader from "./assets/category-banners/desserts-header.webp";
 import dessertsFooter from "./assets/category-banners/desserts-footer.webp";
