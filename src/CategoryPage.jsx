@@ -119,7 +119,9 @@ export default function CategoryPage() {
               <ChevronLeft className="w-4 h-4" /> Categories
             </Link>
             <div>
-              <h1 className="font-display text-3xl sm:text-5xl font-semibold leading-tight">{displayCategory}</h1>
+              <h1 className={assets.titleInImage ? "sr-only" : "font-display text-3xl sm:text-5xl font-semibold leading-tight"}>
+                {displayCategory}
+              </h1>
               {!loading && (
                 <p className="text-sm text-white/80 mt-0.5">
                   {products.length} product{products.length === 1 ? "" : "s"}

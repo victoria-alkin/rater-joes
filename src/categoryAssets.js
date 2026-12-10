@@ -47,6 +47,9 @@ import winesandliquorsThumb from "./assets/category-banners/winesandliquors-thum
 import plantsandflowersHeader from "./assets/category-banners/plantsandflowers-header.webp"
 import plantsandflowersFooter from "./assets/category-banners/plantsandflowers-footer.webp"
 import plantsandflowersThumb from "./assets/category-banners/plantsandflowers-thumb.webp"
+import skincareHeader from "./assets/category-banners/skincare-beauty-header.webp"
+import skincareFooter from "./assets/category-banners/skincare-beauty-footer.webp"
+import skincareThumb from "./assets/category-banners/skincare-beauty-thumb.webp"
 import otherHeader from "./assets/category-banners/other-header-retouched.webp"
 import otherFooter from "./assets/category-banners/other-footer-retouched.webp"
 import otherThumb from "./assets/category-banners/other-thumb-retouched.webp"
@@ -133,6 +136,12 @@ const categoryAssets = {
     headerImage: plantsandflowersHeader,
     footerImage: plantsandflowersFooter,
     thumbnailImage: plantsandflowersThumb,
+  },
+  "Skincare and Beauty": {
+    headerImage: skincareHeader,
+    titleInImage: true, // the header already spells out the name
+    footerImage: skincareFooter,
+    thumbnailImage: skincareThumb,
   },
   "Other": {
     headerImage: otherHeader,
