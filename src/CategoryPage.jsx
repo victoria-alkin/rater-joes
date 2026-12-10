@@ -200,10 +200,20 @@ export default function CategoryPage() {
               ))}
             </div>
           ) : (
-            <div className="card p-8 text-center">
-              <EmptyIcon icon={Search} />
-              <p className="text-ink-muted">No matching products found in this category.</p>
-            </div>
+            products.length === 0 && !searchQuery.trim() ? (
+              <div className="card p-8 text-center">
+                <EmptyIcon icon={ShoppingBasket} />
+                <p className="text-ink-muted">No products here yet. Be the first to add one!</p>
+                <Link to="/add-item" className="btn-primary h-11 px-5 mt-4 inline-flex">
+                  <Plus className="w-4 h-4" /> Add a product
+                </Link>
+              </div>
+            ) : (
+              <div className="card p-8 text-center">
+                <EmptyIcon icon={Search} />
+                <p className="text-ink-muted">No matching products found in this category.</p>
+              </div>
+            )
           )}
         </div>
 
